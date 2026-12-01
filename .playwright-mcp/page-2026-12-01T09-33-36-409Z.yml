@@ -1,0 +1,132 @@
+- main [ref=e2]:
+  - generic [ref=e3]:
+    - link "Fieldnotes home" [ref=e4] [cursor=pointer]:
+      - /url: /
+      - generic [ref=e5]: f.
+      - generic [ref=e6]: fieldnotes
+    - generic [ref=e7]: DATA SOURCE CHECK
+  - generic [ref=e9]:
+    - generic [ref=e10]: 01 / PUBLIC DATA
+    - heading [level=1] [ref=e11]:
+      - text: Does the mandi
+      - emphasis [ref=e12]: market speak?
+    - paragraph [ref=e13]: A direct check of India’s daily commodity price feed. One request, the first ten records, and a clear answer.
+    - generic [ref=e14]:
+      - generic [ref=e15]: ↗
+      - generic [ref=e16]:
+        - generic [ref=e17]: OFFICIAL SOURCE
+        - link "data.gov.in ↗" [ref=e18] [cursor=pointer]:
+          - /url: https://www.data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi
+      - code [ref=e19]: RESOURCE / 9ef84268…
+  - region "Run a live check" [ref=e20]:
+    - generic [ref=e21]:
+      - generic [ref=e22]:
+        - text: 01 / CONNECTION
+        - heading "Run a live check" [level=2] [ref=e23]
+      - generic [ref=e24]: KEY STAYS LOCAL
+    - paragraph [ref=e26]:
+      - text: The API key is read on this server from
+      - code [ref=e27]: .env
+      - text: . It is never sent to your browser.
+    - generic [ref=e28]:
+      - button "Test API ↗" [ref=e29] [cursor=pointer]:
+        - generic [ref=e30]: Test API
+        - generic [ref=e31]: ↗
+      - generic [ref=e32]:
+        - text: Set
+        - code [ref=e33]: DATAGOV_API_KEY
+        - text: in
+        - code [ref=e34]: .env
+    - status [ref=e35]:
+      - generic [ref=e37]: Ready to test
+  - region "Compare live mandi sources" [ref=e38]:
+    - generic [ref=e39]:
+      - generic [ref=e40]:
+        - text: 02 / GURGAON COMPARISON
+        - heading "Compare live mandi sources" [level=2] [ref=e41]
+      - generic [ref=e42]: KEYS STAY LOCAL
+    - paragraph [ref=e44]: Both providers are queried by the local server. Records stay separate by market, date, variety, and grade.
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - generic [ref=e47]: LOCATION
+        - generic [ref=e48]: Haryana / Gurgaon
+      - group "MARKETS" [ref=e49]:
+        - generic [ref=e51]:
+          - checkbox "Gurgaon APMC" [checked] [ref=e52]
+          - text: Gurgaon APMC
+        - generic [ref=e53]:
+          - checkbox "Sohna APMC" [ref=e54]
+          - text: Sohna APMC
+        - generic [ref=e55]:
+          - checkbox "Farukh Nagar APMC" [ref=e56]
+          - text: Farukh Nagar APMC
+      - group "COMMODITIES" [ref=e57]:
+        - generic [ref=e59]:
+          - checkbox "Onion" [checked] [ref=e60]
+          - text: Onion
+        - generic [ref=e61]:
+          - checkbox "Tomato" [checked] [ref=e62]
+          - text: Tomato
+        - generic [ref=e63]:
+          - checkbox "Potato" [checked] [ref=e64]
+          - text: Potato
+    - generic [ref=e65]:
+      - button "Compare prices ↗" [ref=e66] [cursor=pointer]
+      - status [ref=e67]: Ready. Choose markets and commodities, then run a comparison.
+    - generic [ref=e69]:
+      - generic [ref=e70]: ↳
+      - paragraph [ref=e71]: Comparison results will appear here.
+      - generic [ref=e72]: ACTUAL API RESPONSES · NO ESTIMATED PRICES
+    - group [ref=e73]:
+      - generic "Original data.gov.in JSON pages DEBUG VIEW ＋" [ref=e74] [cursor=pointer]:
+        - generic [ref=e75]: Original data.gov.in JSON pages
+        - generic [ref=e76]: DEBUG VIEW ＋
+    - group [ref=e77]:
+      - generic "Original MandiBhavAajKa JSON pages DEBUG VIEW ＋" [ref=e78] [cursor=pointer]:
+        - generic [ref=e79]: Original MandiBhavAajKa JSON pages
+        - generic [ref=e80]: DEBUG VIEW ＋
+  - generic [ref=e81]:
+    - generic [ref=e83]:
+      - text: 03 / RESPONSE
+      - heading "Market records" [level=2] [ref=e84]
+    - paragraph [ref=e85]: Price columns show calculated ₹/kg only when the API identifies the source unit as ₹/quintal (÷100). Otherwise the original API value is shown with its unit status; raw JSON remains unchanged.
+    - generic [ref=e87]:
+      - generic [ref=e88]: ↳
+      - paragraph [ref=e89]: Your first ten records will appear here.
+      - generic [ref=e90]: REAL DATA · DIRECT FROM DATA.GOV.IN
+    - group [ref=e91]:
+      - generic "Raw JSON response DEBUG VIEW ＋" [ref=e92] [cursor=pointer]:
+        - generic [ref=e93]: Raw JSON response
+        - generic [ref=e94]: DEBUG VIEW ＋
+  - region "Jammu and Kashmir" [ref=e95]:
+    - generic [ref=e96]:
+      - generic [ref=e97]:
+        - text: 04 / STATE RESULTS
+        - heading "Jammu and Kashmir" [level=2] [ref=e98]
+      - button "Load all records ↗" [ref=e99] [cursor=pointer]
+    - paragraph [ref=e100]: Load the official state results. Records are fetched through the existing API route in pages of 10.
+    - generic [ref=e102]:
+      - button "← Previous" [disabled] [ref=e103]
+      - button "Next →" [disabled] [ref=e104]
+    - generic [ref=e106]:
+      - generic [ref=e107]: ↳
+      - paragraph [ref=e108]: Click “Load all records” to view Jammu and Kashmir mandis.
+      - generic [ref=e109]: REAL DATA · DIRECT FROM DATA.GOV.IN
+    - group [ref=e110]:
+      - generic "Jammu and Kashmir raw JSON pages DEBUG VIEW ＋" [ref=e111] [cursor=pointer]:
+        - generic [ref=e112]: Jammu and Kashmir raw JSON pages
+        - generic [ref=e113]: DEBUG VIEW ＋
+  - region "Additional API checks" [ref=e114]:
+    - generic [ref=e115]:
+      - generic [ref=e116]:
+        - text: 05 / FILTERS & HISTORY
+        - heading "Additional API checks" [level=2] [ref=e117]
+      - button "Run 3 tests ↗" [ref=e118] [cursor=pointer]
+    - paragraph [ref=e119]: Each test calls the same official resource through the local API proxy. Responses and errors appear below.
+    - generic [ref=e121]:
+      - generic [ref=e122]: ↳
+      - paragraph [ref=e123]: Run the checks to inspect commodity, state and historical filters.
+      - generic [ref=e124]: REAL DATA · DIRECT FROM DATA.GOV.IN
+  - generic [ref=e125]:
+    - generic [ref=e126]: FIELDNOTES · API FIELD TEST
+    - generic [ref=e127]: PUBLIC DATA, IN THE OPEN.
