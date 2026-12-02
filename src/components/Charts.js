@@ -19,27 +19,20 @@ export function PriceChart({ data, symbol, unit, height = 240 }) {
   }, [data]);
 
   const iw = w - PAD.l - PAD.r, ih = height - PAD.t - PAD.b;
-  // Position by real date so a gap between reported dates is drawn as a gap.
+  // Position by real date. Between two reports the line holds the last reported price flat until the next
+  // report (a step line); only the dots and the hover points are actual reports.
   const t0 = data[0].date.getTime(), t1 = data[data.length - 1].date.getTime();
-  const x = (i) => PAD.l + (data.length === 1 || t1 === t0 ? iw / 2 : ((data[i].date.getTime() - t0) / (t1 - t0)) * iw);
+  const tx = (t) => PAD.l + (t1 === t0 ? iw / 2 : ((t - t0) / (t1 - t0)) * iw);
+  const x = (i) => tx(data[i].date.getTime());
   const y = (v) => PAD.t + ih - ((v - g.yMin) / (g.yMax - g.yMin || 1)) * ih;
 
-  // Runs of consecutive reports; a gap of more than 10 days breaks the line instead of joining it.
-  const runs = [];
-  data.forEach((d, i) => {
-    const last = runs[runs.length - 1];
-    if (last && (d.date - data[last[last.length - 1]].date) / 86400000 <= 10) last.push(i); else runs.push([i]);
-  });
-  const line = runs.map(run => run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(data[i].modal).toFixed(1)}`).join(' ')).join(' ');
-  const band = runs.filter(run => run.length > 1 && run.every(i => data[i].low != null && data[i].high != null)).map(run =>
-    run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(data[i].high).toFixed(1)}`).join(' ') + ' ' +
-    [...run].reverse().map(i => `L${x(i).toFixed(1)} ${y(data[i].low).toFixed(1)}`).join(' ') + ' Z').join(' ');
-  const lone = runs.filter(run => run.length === 1).map(run => run[0]);
+  const line = data.map((d, i) => (i === 0 ? `M${x(0).toFixed(1)} ${y(d.modal).toFixed(1)}`
+    : `L${x(i).toFixed(1)} ${y(data[i - 1].modal).toFixed(1)} L${x(i).toFixed(1)} ${y(d.modal).toFixed(1)}`)).join(' ');
+  const showDots = data.length <= 45;
 
-  const nx = Math.min(6, data.length);
-  const wanted = nx === 1 ? [0] : Array.from({ length: nx }, (_, k) => Math.round((k / (nx - 1)) * (data.length - 1)));
-  // Drop a label that would sit on top of the previous one.
-  const xl = wanted.filter((i, k) => k === 0 || (i !== wanted[k - 1] && x(i) - x(wanted[k - 1]) >= 44));
+  // Evenly spaced date ticks along the time axis.
+  const nx = t1 === t0 ? 1 : Math.min(6, Math.max(2, Math.floor(iw / 56)));
+  const xl = Array.from({ length: nx }, (_, k) => (nx === 1 ? t0 : t0 + (k / (nx - 1)) * (t1 - t0)));
 
   const locate = (e) => {
     const px = e.nativeEvent.locationX;
@@ -72,13 +65,12 @@ export function PriceChart({ data, symbol, unit, height = 240 }) {
           </G>
         ))}
         <Line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} stroke={colors.line} />
-        <Path d={band} fill={colors.lime} opacity="0.28" />
         <Path d={line} fill="none" stroke={colors.forest800} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {lone.map(i => <Circle key={i} cx={x(i)} cy={y(data[i].modal)} r={3.5} fill={colors.forest800} />)}
-        {xl.map((i, k) => (
-          <SvgText key={k} x={x(i)} y={height - 8} fontSize="10.5" fill={colors.muted} fontFamily={font.family}
+        {showDots && data.map((d, i) => <Circle key={i} cx={x(i)} cy={y(d.modal)} r={2.8} fill={colors.forest800} />)}
+        {xl.map((t, k) => (
+          <SvgText key={k} x={tx(t)} y={height - 8} fontSize="10.5" fill={colors.muted} fontFamily={font.family}
             textAnchor={k === 0 ? 'start' : k === xl.length - 1 ? 'end' : 'middle'}>
-            {mmdd(data[i].date)}
+            {mmdd(new Date(t))}
           </SvgText>
         ))}
         {hd && (

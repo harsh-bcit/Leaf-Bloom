@@ -33,7 +33,7 @@ export default function Detail({ item, lang, onClose }) {
     : 'Agmarknet · Gurgaon district weighted average';
   const historyNote = days.length < 2 ? 'A trend needs at least two reported dates for this vegetable.'
     : days.length + ' reported dates, ' + days[0].dateKey + ' to ' + days[days.length - 1].dateKey
-      + '. Dates with no report are left blank, not estimated. Prices are ₹/kg (Rs/quintal ÷ 100).';
+      + '. Between reports the line holds the last reported price; the dots and the table are actual reports. Prices are ₹/kg (Rs/quintal ÷ 100).';
 
   const live = (
     <View style={styles.live}>

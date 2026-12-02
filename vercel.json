@@ -11,5 +11,5 @@
       "includeFiles": "{gurgaon-api.mjs,gurgaon-store.mjs,gurgaon-update.mjs,mandi-services.mjs,commodities.mjs,data/gurgaon-seed.json}"
     }
   },
-  "crons": [{ "path": "/api/gurgaon/refresh", "schedule": "30 5,11 * * *" }]
+  "crons": [{ "path": "/api/gurgaon/refresh", "schedule": "30 5 * * *" }]
 }

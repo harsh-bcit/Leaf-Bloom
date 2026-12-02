@@ -64,8 +64,27 @@ async function write(name, value) {
   throw new Error('No persistent price store is configured, so updates cannot be saved.');
 }
 
+// Brings the bundled report data into a stored document, so a rebuilt seed (new months, new vegetables) shows up
+// even when a store already exists. A stored record is kept as is, except a derived data.gov.in point is replaced
+// by the official report figure for the same date. Nothing stored is ever deleted.
+export function mergeSeed(stored, seed) {
+  stored.meta = seed.meta;
+  for (const [key, s] of Object.entries(seed.district)) {
+    const entry = (stored.district[key] ??= { commodity: s.commodity, group: s.group, records: [] });
+    entry.group ??= s.group;
+    const byDate = new Map(entry.records.map(r => [r[0], r]));
+    for (const rec of s.records) {
+      const have = byDate.get(rec[0]);
+      if (!have || have[3] === 'data.gov.in') byDate.set(rec[0], rec);
+    }
+    entry.records = [...byDate.values()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+  return stored;
+}
+
 export async function loadDistrict() {
-  return (await read('district')) || loadSeed();
+  const stored = await read('district');
+  return stored ? mergeSeed(stored, loadSeed()) : loadSeed();
 }
 export const saveDistrict = doc => write('district', doc);
 export const loadMarket = async key => (await read('market:' + key)) || null;

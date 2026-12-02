@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Leaf & Bloom",
+    "slug": "leaf-and-bloom",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "web": { "bundler": "metro", "output": "single", "favicon": "./public/favicon.png" },
+    "experiments": { "baseUrl": "" }
+  }
+}

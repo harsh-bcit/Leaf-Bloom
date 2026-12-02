@@ -11,11 +11,14 @@ const labels = {
   pomegranate: ['अनार', 'Fruit'], papaya: ['पपीता', 'Fruit'], watermelon: ['तरबूज', 'Fruit'],
   pineapple: ['अनानास', 'Fruit'], guava: ['अमरूद', 'Fruit'], 'bitter gourd': ['करेला', 'Vegetable'],
   pumpkin: ['कद्दू', 'Vegetable'], 'chikoos(sapota)': ['चीकू', 'Fruit'], 'karbuja(musk melon)': ['खरबूजा', 'Fruit'],
-  'mousambi(sweet lime)': ['मौसमी', 'Fruit']
+  'mousambi(sweet lime)': ['मौसमी', 'Fruit'], kinnow: ['किन्नू', 'Fruit'], litchi: ['लीची', 'Fruit'],
+  plum: ['आलूबुखारा', 'Fruit'], 'pear(marasebu)': ['नाशपाती', 'Fruit'], lemon: ['नींबू', 'Vegetable'],
+  tinda: ['टिंडा', 'Vegetable'], 'cluster beans': ['ग्वार फली', 'Vegetable'], 'sponge gourd': ['नेनुआ', 'Vegetable'],
+  'long melon(kakri)': ['ककड़ी', 'Vegetable'], 'ridgeguard(tori)': ['तोरई', 'Vegetable'], 'mango(raw-ripe)': ['आम (कच्चा/पका)', 'Vegetable']
 };
 
 // The board is district-level: one card per vegetable, showing its latest available Gurgaon district-average price.
-export const RANGES = [{ key: '7D', days: 7 }, { key: '30D', days: 30 }];
+export const RANGES = [{ key: '7D', days: 7 }, { key: '30D', days: 30 }, { key: '90D', days: 90 }, { key: '6M', days: 180 }];
 
 export async function fetchPrices(path, signal) {
   const response = await fetch(path, { signal, headers: { Accept: 'application/json' } });
@@ -39,7 +42,7 @@ export function makeItems(commodities = []) {
     const [translation, category, alias] = labels[c.key] || [];
     items.push({
       id: c.key, key: c.key, series, en: c.commodity, hi: translation || c.commodity, alias: alias || '',
-      category: category || 'Vegetable', symbol: '₹', unit: '/kg', price: latest.modal,
+      category: category || (c.group === 'Fruits' ? 'Fruit' : 'Vegetable'), symbol: '₹', unit: '/kg', price: latest.modal,
       latest, market: '', variety: '', source: latest.source, mandis: latest.mandis || null,
     });
   }

@@ -10,12 +10,12 @@ For development with hot reload, run `npm run web` and use the URL Expo prints. 
 
 ## How prices work
 
-- **Seed:** `data/gurgaon-seed.json` is built from the Agmarknet Gurgaon report for November 2026 (`data/source/gurgaon-nov-2026.csv`) by `python3 scripts/build-gurgaon-seed.py`. These are district weighted-average modal prices in Rs/Quintal; the API converts to Rs/kg (÷ 100). It is the only historical source.
-- **Live board:** one card per vegetable showing its newest stored price. No dates or "live/last available" labels are shown; the price stays until a newer valid one is stored.
+- **Seed:** `data/gurgaon-seed.json` is built by `node scripts/build-gurgaon-seed.mjs` from the Agmarknet Gurgaon reports in `data/source/` (vegetables and fruits, 1 Apr to 30 Nov 2026, plus the November vegetables file, which overlaps and must agree row for row). These are district weighted-average modal prices in Rs/Quintal; the API converts to Rs/kg (÷ 100). They are the only historical source. To add a newer report, drop its CSV into `data/source/`, run the script and redeploy: records already stored are kept, and an official report figure replaces a derived data.gov.in point for the same date.
+- **Live board:** one card per vegetable or fruit showing its newest stored price. No dates or "live/last available" labels are shown; the price stays until a newer valid one is stored.
 - **Updates:** `gurgaon-update.mjs` fetches Gurgaon rows from data.gov.in, drops invalid rows (zero, empty, non-numeric, future dates, other districts, vegetables not on the board) and only appends a district point whose date is newer than the stored latest date (simple mean of the reporting Gurgaon mandis' modal prices, with the mandi count recorded). Stored records are never edited or deleted. Individual mandi prices go in separate per-mandi series and never mix with the district series.
 - **Graph:** the last 30 days of real records (counted back from the newest record). Dates with no record are left blank.
 - **Persistence on Vercel:** the function filesystem is read-only, so updates are saved to Upstash Redis (Vercel Marketplace → Storage → Upstash Redis; it injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`). Without it the site serves the seed read-only and no updates are saved. Locally, updates go to `data/gurgaon-store.json` (git-ignored).
-- **Refresh triggers:** `/api/gurgaon` checks data.gov.in at most every 30 minutes, and a Vercel cron calls `/api/gurgaon/refresh` twice a day (set `CRON_SECRET` in Environment Variables).
+- **Refresh triggers:** `/api/gurgaon` checks data.gov.in at most every 30 minutes, and a Vercel cron calls `/api/gurgaon/refresh` once a day (the Hobby plan allows one run per day) (set `CRON_SECRET` in Environment Variables).
 
 ## Deploy on Vercel
 

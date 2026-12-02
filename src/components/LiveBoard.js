@@ -41,7 +41,7 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
     <View style={styles.wrap}>
       <View style={styles.headRow}>
         <Text style={styles.h2}>Live board</Text>
-        <Text style={styles.updated}>{[feed.checkedAt && 'Checked ' + clock(new Date(feed.checkedAt)), feed.status || (items.length ? 'Gurgaon district average · ' + items.length + ' vegetables' : 'No Gurgaon prices returned')].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.updated}>{[feed.checkedAt && 'Checked ' + clock(new Date(feed.checkedAt)), feed.status || (items.length ? 'Gurgaon district average · ' + items.filter(i => i.category !== 'Fruit').length + ' vegetables · ' + items.filter(i => i.category === 'Fruit').length + ' fruits' : 'No Gurgaon prices returned')].filter(Boolean).join(' · ')}</Text>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
         {items.map((it) => (

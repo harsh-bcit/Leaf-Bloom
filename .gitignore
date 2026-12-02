@@ -5,6 +5,3 @@ dist
 .env.*
 data/gurgaon-store.json
 old
-*.zip
-old version
-New folder

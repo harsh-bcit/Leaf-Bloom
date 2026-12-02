@@ -11,7 +11,7 @@ function send(res, status, body, cache = 'no-store') {
 // Stored prices are Rs/Quintal exactly as published; the API converts to Rs/kg (divide by 100) for display.
 function toResponse(doc, status) {
   const commodities = Object.entries(doc.district).map(([key, entry]) => ({
-    key, commodity: DISPLAY_NAMES[key] || entry.commodity,
+    key, commodity: DISPLAY_NAMES[key] || entry.commodity, group: entry.group || null,
     series: entry.records.map(([date, quintal, arrival, source, mandis]) => ({
       date, modal: quintal / 100, arrival: arrival ?? null, source: source || 'agmarknet-report', ...(mandis ? { mandis } : {}),
     })),
