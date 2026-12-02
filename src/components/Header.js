@@ -67,7 +67,7 @@ export default function Header({ items, onSelect, onHome }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.forest800, zIndex: 50 },
+  wrap: { backgroundColor: colors.forest800, zIndex: 999 },
   bar: { backgroundColor: colors.forest800 },
   inner: {
     width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 8,

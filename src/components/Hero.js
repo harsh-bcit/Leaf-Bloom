@@ -161,7 +161,7 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { zIndex: 30, position: 'relative' },
+  hero: { zIndex: 5, position: 'relative' },
   inner: {
     width: '100%', maxWidth: 760, alignSelf: 'center', alignItems: 'center',
     paddingHorizontal: 16, paddingTop: 44, paddingBottom: 44,
