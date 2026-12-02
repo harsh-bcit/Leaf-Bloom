@@ -12,7 +12,7 @@ async function getJson(url, options, source) {
   try {
     response = await fetch(url, { ...options, signal: AbortSignal.timeout(25000) });
   } catch (error) {
-    const message = error.name === 'TimeoutError' ? 'request timed out' : 'network request failed';
+    const message = error.name === 'TimeoutError' ? 'request timed out' : `network request failed (${error.cause?.code || error.name})`;
     throw new Error(`${source} ${message}`);
   }
   const text = await response.text();

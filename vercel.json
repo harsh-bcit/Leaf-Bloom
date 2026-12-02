@@ -4,6 +4,7 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "regions": ["bom1"],
   "rewrites": [{ "source": "/live", "destination": "/index.html" }],
   "functions": {
     "api/**/*.mjs": {

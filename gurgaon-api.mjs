@@ -47,7 +47,10 @@ export async function gurgaonApi(req, res) {
       return send(res, 200, { rows, fetchedAt: new Date().toISOString() }, 'public, s-maxage=300, stale-while-revalidate=600');
     } catch (error) {
       const missingKey = /DATAGOV_API_KEY/.test(String(error?.message));
-      return send(res, missingKey ? 503 : 502, { error: missingKey ? 'Data.gov.in key is not configured.' : 'Data.gov.in is not responding right now.' });
+      // The key is never included; `detail` says why the call failed (timeout, HTTP status, network code) for debugging.
+      const detail = String(error?.message || 'unknown error').replaceAll(process.env.DATAGOV_API_KEY || '\u0000', '[redacted]').slice(0, 200);
+      console.error('Live prices failed:', detail);
+      return send(res, missingKey ? 503 : 502, { error: missingKey ? 'Data.gov.in key is not configured.' : 'Data.gov.in is not responding right now.', detail });
     }
   }
   if (req.method !== 'GET') return send(res, 405, { error: 'Use GET to load market prices.' });
