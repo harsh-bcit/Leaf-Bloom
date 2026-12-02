@@ -23,6 +23,63 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
   const [listening, setListening] = useState(false);
   const pulse = useRef(new Animated.Value(0)).current;
   const inputRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const blurTimer = useRef(null);
+  const [voiceError, setVoiceError] = useState('');
+  useEffect(() => () => {
+    clearTimeout(blurTimer.current);
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort();
+  }, []);
+
+  const toggleVoice = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    const Recognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!Recognition) {
+      setVoiceError('Voice search is unavailable in this browser. You can type a commodity name.');
+      return;
+    }
+    setVoiceError('');
+    const recognition = new Recognition();
+    recognitionRef.current = recognition;
+    recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+    recognition.onresult = event => {
+      if (recognitionRef.current !== recognition) return;
+      const query = event.results[event.resultIndex][0].transcript.trim().replace(/[.,!?।]+$/u, '').trim();
+      if (query) {
+        clearTimeout(blurTimer.current);
+        setQ(query);
+        inputRef.current?.focus();
+        setFocus(true);
+      }
+    };
+    recognition.onerror = event => {
+      if (recognitionRef.current !== recognition) return;
+      const messages = {
+        'not-allowed': 'Allow microphone access for this site, then tap the mic again.',
+        'audio-capture': 'Check that a microphone is connected and enabled.',
+        'no-speech': 'No speech detected. Tap the mic and try again.',
+        network: 'Voice recognition could not connect. Please try again.',
+      };
+      setVoiceError(messages[event.error] || 'Voice search is unavailable. Please try again.');
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setListening(false);
+    };
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setVoiceError('Could not start voice search. Check microphone access and try again.');
+    }
+  };
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -43,8 +100,7 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
     );
     pulse.setValue(0);
     loop.start();
-    const t = setTimeout(() => setListening(false), 4000);
-    return () => { loop.stop(); clearTimeout(t); };
+    return () => loop.stop();
   }, [listening]);
 
   const pick = (it) => {
@@ -85,9 +141,9 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
             <TextInput
               ref={inputRef}
               value={q}
-              onChangeText={setQ}
-              onFocus={() => setFocus(true)}
-              onBlur={() => setTimeout(() => setFocus(false), 150)}
+              onChangeText={text => { setVoiceError(''); setQ(text); }}
+              onFocus={() => { clearTimeout(blurTimer.current); setFocus(true); }}
+              onBlur={() => { blurTimer.current = setTimeout(() => setFocus(false), 150); }}
               onKeyPress={onKey}
               placeholder={listening ? 'Listening…' : lang === 'hi' ? 'टमाटर, आलू, सेब खोजें…' : 'Search tomato, सेब…'}
               placeholderTextColor={colors.faint}
@@ -107,7 +163,7 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
                 </Pressable>
               ))}
             </View>
-            <Pressable onPress={() => setListening((l) => !l)} accessibilityLabel="Voice search" style={styles.micWrap}>
+            <Pressable onPress={toggleVoice} accessibilityRole="button" accessibilityLabel={listening ? 'Stop voice search' : 'Voice search'} style={styles.micWrap}>
               {listening && (
                 <Animated.View style={[styles.micRing, { transform: [{ scale: ring }], opacity: ringOp }]} />
               )}
@@ -117,7 +173,8 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
             </Pressable>
           </View>
 
-          {open && (
+          {voiceError && <Text accessibilityRole="alert" style={styles.sub}>{voiceError}</Text>}
+          {open && !voiceError && (
             <View style={styles.drop}>
               {results.length === 0 ? (
                 <Text style={styles.none}>No match for “{q}”. Try tomato, aloo or सेब.</Text>
