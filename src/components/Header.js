@@ -27,9 +27,6 @@ function Ticker({ items, onSelect }) {
           <Pressable key={id} style={styles.tickItem} onPress={() => onSelect(id)}>
             <Text style={styles.tickName}>{it.en}</Text>
             <Text style={styles.tickPrice}>{amount(it.price, it.symbol)} {it.unit}</Text>
-            <Text style={[styles.tickChg, { color: it.freshness === 'CURRENT' ? colors.mintOnDark : colors.pinkOnDark }]}>
-              {it.marketDate}
-            </Text>
           </Pressable>
         );
       })}
@@ -58,10 +55,10 @@ export default function Header({ items, onSelect, onHome }) {
             </View>
             <Text style={[styles.brandText, small && { fontSize: 16 }]} numberOfLines={1}>Leaf <Text style={{ color: colors.pinkOnDark }}>&amp;</Text> Bloom</Text>
           </Pressable>
-          <View style={styles.live}>
+          <Pressable style={styles.live} onPress={() => window.location.assign('/live')} accessibilityRole="link">
             <View style={styles.liveDot} />
-            <Text style={styles.liveText} numberOfLines={1}>{small ? 'Gurgaon' : 'Gurgaon · Haryana'}</Text>
-          </View>
+            <Text style={styles.liveText} numberOfLines={1}>{small ? 'Live prices' : 'Live prices · Gurgaon'}</Text>
+          </Pressable>
         </View>
       </View>
       <Ticker items={items} onSelect={onSelect} />

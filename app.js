@@ -7,22 +7,36 @@ import Hero from './src/components/Hero';
 import Detail from './src/components/Detail';
 import LiveBoard from './src/components/LiveBoard';
 import Footer from './src/components/Footer';
+import LivePage from './src/components/LivePage';
 
 export default function App() {
+  const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
+  if (path === '/live') return <LivePage />;
+  return <Home />;
+}
+
+function Home() {
   const [lang, setLang] = useState('en');
   const [selectedId, setSelectedId] = useState(null);
-  const [feed, setFeed] = useState({ records: [], status: 'Loading Gurgaon prices…' });
+  const [feed, setFeed] = useState({ commodities: [], status: 'Loading Gurgaon prices…' });
+  // Re-check the API every 5 minutes so a newly stored price appears on the board without a page reload.
   useEffect(() => {
-    const controller = new AbortController();
-    fetchPrices('/api/gurgaon', controller.signal).then(body => {
-      const warnings = body.errors.map(e => e.source + ' unavailable').join(' · ');
-      setFeed({ records: body.records, status: warnings, retrievedAt: body.retrievedAt });
-    }).catch(error => {
-      if (!controller.signal.aborted) setFeed({ records: [], status: error.message });
-    });
-    return () => controller.abort();
+    let controller;
+    const load = () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      fetchPrices('/api/gurgaon', signal).then(body => {
+        setFeed({ commodities: body.commodities, status: body.error ? 'Could not check for newer prices' : '', checkedAt: body.checkedAt });
+      }).catch(error => {
+        if (!signal.aborted) setFeed(prev => (prev.commodities.length ? { ...prev, status: 'Could not refresh prices' } : { commodities: [], status: error.message }));
+      });
+    };
+    load();
+    const timer = setInterval(load, 5 * 60 * 1000);
+    return () => { clearInterval(timer); controller?.abort(); };
   }, []);
-  const items = useMemo(() => makeItems(feed.records), [feed.records]);
+  const items = useMemo(() => makeItems(feed.commodities), [feed.commodities]);
   const scroller = useRef(null);
   const detailY = useRef(0);
 
@@ -47,7 +61,7 @@ export default function App() {
         <Hero items={items} lang={lang} setLang={setLang} onSelect={select} selectedId={selectedId} />
         {item && (
           <View onLayout={(e) => (detailY.current = e.nativeEvent.layout.y)}>
-            <Detail records={feed.records} key={item.id} item={item} lang={lang} onClose={home} />
+            <Detail key={item.id} item={item} lang={lang} onClose={home} />
           </View>
         )}
         <LiveBoard items={items} feed={feed} lang={lang} onSelect={select} selectedId={selectedId} />

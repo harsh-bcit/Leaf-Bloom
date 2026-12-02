@@ -11,30 +11,41 @@ export function PriceChart({ data, symbol, unit, height = 240 }) {
   const [hover, setHover] = useState(null);
 
   const g = useMemo(() => {
-    const lo = Math.min(...data.map((d) => d.low));
-    const hi = Math.max(...data.map((d) => d.high));
+    const lo = Math.min(...data.map((d) => d.low ?? d.modal));
+    const hi = Math.max(...data.map((d) => d.high ?? d.modal));
     const ticks = niceTicks(lo, hi, 6);
     const yMin = ticks[0], yMax = ticks[ticks.length - 1];
     return { ticks, yMin, yMax };
   }, [data]);
 
   const iw = w - PAD.l - PAD.r, ih = height - PAD.t - PAD.b;
-  const x = (i) => PAD.l + (data.length === 1 ? iw / 2 : (i / (data.length - 1)) * iw);
+  // Position by real date so a gap between reported dates is drawn as a gap.
+  const t0 = data[0].date.getTime(), t1 = data[data.length - 1].date.getTime();
+  const x = (i) => PAD.l + (data.length === 1 || t1 === t0 ? iw / 2 : ((data[i].date.getTime() - t0) / (t1 - t0)) * iw);
   const y = (v) => PAD.t + ih - ((v - g.yMin) / (g.yMax - g.yMin || 1)) * ih;
 
-  const line = data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(d.modal).toFixed(1)}`).join(' ');
-  const band =
-    data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(d.high).toFixed(1)}`).join(' ') +
-    ' ' +
-    [...data].map((d, i) => [d, i]).reverse().map(([d, i]) => `L${x(i).toFixed(1)} ${y(d.low).toFixed(1)}`).join(' ') + ' Z';
+  // Runs of consecutive reports; a gap of more than 10 days breaks the line instead of joining it.
+  const runs = [];
+  data.forEach((d, i) => {
+    const last = runs[runs.length - 1];
+    if (last && (d.date - data[last[last.length - 1]].date) / 86400000 <= 10) last.push(i); else runs.push([i]);
+  });
+  const line = runs.map(run => run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(data[i].modal).toFixed(1)}`).join(' ')).join(' ');
+  const band = runs.filter(run => run.length > 1 && run.every(i => data[i].low != null && data[i].high != null)).map(run =>
+    run.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(data[i].high).toFixed(1)}`).join(' ') + ' ' +
+    [...run].reverse().map(i => `L${x(i).toFixed(1)} ${y(data[i].low).toFixed(1)}`).join(' ') + ' Z').join(' ');
+  const lone = runs.filter(run => run.length === 1).map(run => run[0]);
 
   const nx = Math.min(6, data.length);
-  const xl = nx === 1 ? [0] : Array.from({ length: nx }, (_, k) => Math.round((k / (nx - 1)) * (data.length - 1)));
+  const wanted = nx === 1 ? [0] : Array.from({ length: nx }, (_, k) => Math.round((k / (nx - 1)) * (data.length - 1)));
+  // Drop a label that would sit on top of the previous one.
+  const xl = wanted.filter((i, k) => k === 0 || (i !== wanted[k - 1] && x(i) - x(wanted[k - 1]) >= 44));
 
   const locate = (e) => {
     const px = e.nativeEvent.locationX;
-    const i = Math.round(((px - PAD.l) / iw) * (data.length - 1));
-    setHover(Math.max(0, Math.min(data.length - 1, i)));
+    let best = 0;
+    data.forEach((d, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; });
+    setHover(best);
   };
 
   const hd = hover != null ? data[hover] : null;
@@ -63,7 +74,7 @@ export function PriceChart({ data, symbol, unit, height = 240 }) {
         <Line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} stroke={colors.line} />
         <Path d={band} fill={colors.lime} opacity="0.28" />
         <Path d={line} fill="none" stroke={colors.forest800} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {data.length === 1 && <Circle cx={x(0)} cy={y(data[0].modal)} r={4} fill={colors.forest800} />}
+        {lone.map(i => <Circle key={i} cx={x(i)} cy={y(data[i].modal)} r={3.5} fill={colors.forest800} />)}
         {xl.map((i, k) => (
           <SvgText key={k} x={x(i)} y={height - 8} fontSize="10.5" fill={colors.muted} fontFamily={font.family}
             textAnchor={k === 0 ? 'start' : k === xl.length - 1 ? 'end' : 'middle'}>

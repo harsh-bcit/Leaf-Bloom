@@ -9,7 +9,6 @@ export const useCols = () => {
 };
 
 function PriceCard({ item, lang, onPress, active, compact }) {
-  const current = item.freshness === 'CURRENT';
   const primary = lang === 'hi' ? item.hi : item.en;
   const secondary = lang === 'hi' ? item.en : item.hi;
   return (
@@ -24,18 +23,12 @@ function PriceCard({ item, lang, onPress, active, compact }) {
         </View>
         {compact && <Text style={styles.cat}>{item.category}</Text>}
         <Text style={styles.hi}>{secondary}</Text>
-        <Text style={styles.hi} numberOfLines={2}>{[item.market, item.variety].filter(Boolean).join(' · ')}</Text>
       </View>
       <View style={styles.bottom}>
         <View style={styles.priceRow}>
           <Text style={[styles.price, compact && styles.priceCompact]}>{amount(item.price, item.symbol)}</Text>
           <Text style={styles.unit}>{item.unit}</Text>
         </View>
-      <View style={[styles.pill, !current && { borderWidth: 0 }, { backgroundColor: current ? colors.mintSoft : colors.pinkSoft }]}>
-        <Text style={[styles.chg, { color: current ? colors.green500 : colors.pinkDeep }]}>
-          {compact ? '' : (current ? 'Market date' : item.freshness.toLowerCase().replace('_', ' ')) + ' · '}{item.marketDate}
-        </Text>
-      </View>
       </View>
     </Pressable>
   );
@@ -48,7 +41,7 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
     <View style={styles.wrap}>
       <View style={styles.headRow}>
         <Text style={styles.h2}>Live board</Text>
-        <Text style={styles.updated}>{[feed.retrievedAt && 'Checked ' + clock(new Date(feed.retrievedAt)), feed.status || (items.length ? 'Gurgaon, Haryana · ' + items.length + ' live prices' : 'No Gurgaon prices returned')].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.updated}>{[feed.checkedAt && 'Checked ' + clock(new Date(feed.checkedAt)), feed.status || (items.length ? 'Gurgaon district average · ' + items.length + ' vegetables' : 'No Gurgaon prices returned')].filter(Boolean).join(' · ')}</Text>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
         {items.map((it) => (
@@ -82,5 +75,6 @@ const styles = StyleSheet.create({
   price: { fontSize: 27, fontWeight: '800', color: colors.forest800, letterSpacing: -0.6, fontFamily: font.family },
   unit: { fontSize: 12.5, color: colors.muted, marginLeft: 2, fontFamily: font.family },
   pill: { alignSelf: 'flex-start', marginTop: 8, maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
-  chg: { fontSize: 12.5, fontWeight: '700', fontFamily: font.family },
+  chg: { fontSize: 12.5, fontWeight: '800', fontFamily: font.family },
+  chgDate: { fontSize: 12, fontWeight: '600', fontFamily: font.family, opacity: 0.9 },
 });

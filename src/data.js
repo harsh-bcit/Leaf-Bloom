@@ -9,12 +9,13 @@ const labels = {
   'coriander leaves': ['धनिया', 'Leafy'], 'fenugreek leaves': ['मेथी', 'Leafy'], apple: ['सेब', 'Fruit'],
   banana: ['केला', 'Fruit'], mango: ['आम', 'Fruit'], orange: ['संतरा', 'Fruit'], grapes: ['अंगूर', 'Fruit'],
   pomegranate: ['अनार', 'Fruit'], papaya: ['पपीता', 'Fruit'], watermelon: ['तरबूज', 'Fruit'],
-  pineapple: ['अनानास', 'Fruit'], guava: ['अमरूद', 'Fruit']
+  pineapple: ['अनानास', 'Fruit'], guava: ['अमरूद', 'Fruit'], 'bitter gourd': ['करेला', 'Vegetable'],
+  pumpkin: ['कद्दू', 'Vegetable'], 'chikoos(sapota)': ['चीकू', 'Fruit'], 'karbuja(musk melon)': ['खरबूजा', 'Fruit'],
+  'mousambi(sweet lime)': ['मौसमी', 'Fruit']
 };
 
-export const RANGES = [
-  { key: '7D', days: 7 }, { key: '30D', days: 30 }, { key: '90D', days: 90 }, { key: '1Y', days: 365 },
-];
+// The board is district-level: one card per vegetable, showing its latest available Gurgaon district-average price.
+export const RANGES = [{ key: '7D', days: 7 }, { key: '30D', days: 30 }];
 
 export async function fetchPrices(path, signal) {
   const response = await fetch(path, { signal, headers: { Accept: 'application/json' } });
@@ -22,83 +23,43 @@ export async function fetchPrices(path, signal) {
     throw new Error('The local market API is unavailable.');
   }
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error || body.errors?.map(e => e.message).join(' · ') || 'Could not load market prices.');
+  if (!response.ok) throw new Error(body.error || 'Could not load market prices.');
   return body;
 }
 
-function number(value) {
-  if (value == null || String(value).trim() === '') return null;
-  return Number.isFinite(Number(value)) ? Number(value) : null;
-}
+const parseDay = (iso) => new Date(iso + 'T12:00:00');
 
-function quote(record) {
-  const prices = record.normalizedPricesPerKg || record.prices;
-  return {
-    dateKey: record.marketDate, date: new Date(record.marketDate + 'T12:00:00'),
-    low: number(prices.min), high: number(prices.max), modal: number(prices.modal),
-  };
-}
-
-// Same commodity, market and price basis, whichever provider reported it.
-function seriesKey(record) {
-  return JSON.stringify([record.marketKey, record.commodityKey, record.currency,
-    record.normalizedPricesPerKg ? 'kg' : record.originalUnit]);
-}
-
-const DAY = 86400000;
-
-export function makeItems(records) {
-  // One card per commodity/market/variety/grade: its most recent quote.
-  const latest = new Map();
-  for (const record of records) {
-    const q = quote(record);
-    if (!record.commodity || !record.marketDate || q.modal === null) continue;
-    const key = JSON.stringify([seriesKey(record), record.variety, record.grade]);
-    const prev = latest.get(key);
-    if (!prev || record.marketDate > prev.record.marketDate
-        || (record.marketDate === prev.record.marketDate && record.normalizedPricesPerKg && !prev.record.normalizedPricesPerKg)) {
-      latest.set(key, { record, q });
-    }
-  }
-  const all = [...latest.values()];
-  // The board shows live prices: today's, or the newest reported dates when today's are not out yet.
-  const newest = all.reduce((max, { record }) => (record.marketDate > max ? record.marketDate : max), '');
-  const live = all.filter(({ record }) => record.freshness === 'CURRENT'
-    || (new Date(newest) - new Date(record.marketDate)) / DAY <= 1);
+// One item per vegetable. The price is the newest stored record; its date is kept for the graph but not shown on the board.
+export function makeItems(commodities = []) {
   const items = [];
-  for (const { record, q } of live) {
-    const [translation, category, alias] = labels[record.commodityKey] || [];
-    const perKg = Boolean(record.normalizedPricesPerKg);
-    const prices = perKg ? record.normalizedPricesPerKg : record.prices;
-    const variety = record.variety && !/^(other|not specified|-)$/i.test(record.variety.trim())
-      && record.variety.trim().toLowerCase() !== record.commodity.trim().toLowerCase() ? record.variety : '';
-    items.push({ id: JSON.stringify([seriesKey(record), record.variety, record.grade]), record,
-      q: { ...q, low: number(prices.min), high: number(prices.max), modal: number(prices.modal) },
-      en: record.commodity, hi: translation || record.hindiCommodityName || record.commodity,
-      alias: alias || '', category: category || record.raw?.commodity?.category || 'Commodity',
-      symbol: record.currency === 'INR' ? '₹' : record.currency || '', unit: perKg ? '/kg' : record.originalUnit || 'unit unreported',
-      price: number(prices.modal), freshness: record.freshness, marketDate: record.marketDate,
-      market: record.market, variety });
+  for (const c of commodities) {
+    const series = (c.series || []).filter(r => Number.isFinite(r.modal) && r.modal > 0 && r.date);
+    if (!series.length) continue;
+    const latest = series[series.length - 1];
+    const [translation, category, alias] = labels[c.key] || [];
+    items.push({
+      id: c.key, key: c.key, series, en: c.commodity, hi: translation || c.commodity, alias: alias || '',
+      category: category || 'Vegetable', symbol: '₹', unit: '/kg', price: latest.modal,
+      latest, market: '', variety: '', source: latest.source, mandis: latest.mandis || null,
+    });
   }
-  return items.sort((a, b) => a.en.localeCompare(b.en) || a.market.localeCompare(b.market));
+  return items.sort((a, b) => a.en.localeCompare(b.en));
 }
 
-export function observations(item, records, days) {
-  const byDate = new Map();
-  const key = seriesKey(item.record);
-  const start = new Date(item.q.date);
+// The last `days` calendar days of real records, counted back from the newest record. Missing dates stay missing.
+export function observations(item, days) {
+  const end = parseDay(item.latest.date);
+  const start = new Date(end);
   start.setDate(start.getDate() - days + 1);
-  for (const record of records) {
-    if (seriesKey(record) !== key || !record.marketDate) continue;
-    const q = quote(record);
-    if (q.modal === null || q.date < start || q.date > item.q.date) continue;
-    const own = record.source === item.record.source;
-    const previous = byDate.get(q.dateKey);
-    // If providers disagree on a date, the card's own provider wins.
-    if (!previous || own) byDate.set(q.dateKey, q);
-  }
-  if (Number.isFinite(item.q.date.getTime())) byDate.set(item.marketDate, item.q);
-  return [...byDate.values()].filter(Boolean).sort((a, b) => a.date - b.date);
+  const out = [];
+  item.series.forEach((r, i) => {
+    const date = parseDay(r.date);
+    if (date < start || date > end) return;
+    const prev = i > 0 ? item.series[i - 1].modal : null;
+    out.push({ date, dateKey: r.date, modal: r.modal, low: null, high: null, arrival: r.arrival,
+      change: prev === null ? null : r.modal - prev });
+  });
+  return out;
 }
 
 export function monthlyAverages(days) {

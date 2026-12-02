@@ -133,7 +133,7 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
                       <Highlight text={it.en} q={q} style={styles.optEn} hlStyle={styles.hl} />
                       <Highlight text={it.hi} q={q} style={styles.optHi} hlStyle={styles.hl} />
                     </View>
-                    <Text style={styles.optCat}>{it.record.variety || it.category}</Text>
+                    <Text style={styles.optCat}>{it.category}</Text>
                   </Pressable>
                 ))
               )}

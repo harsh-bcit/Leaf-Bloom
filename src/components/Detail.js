@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { colors, font, shadow, MAX_W } from '../theme';
-import { RANGES, fetchPrices, observations, monthlyAverages } from '../data';
+import { RANGES, observations, monthlyAverages } from '../data';
 import { amount, pct, dayMon } from '../utils';
 import { PriceChart, MonthlyBars } from './Charts';
 import { ArrowLeftIcon } from './Icons';
@@ -15,52 +15,35 @@ const Stat = ({ label, value, tone }) => (
 
 const Card = ({ children, style }) => <View style={[styles.card, style]}>{children}</View>;
 
-export default function Detail({ item, records, lang, onClose }) {
+export default function Detail({ item, lang, onClose }) {
   const [range, setRange] = useState('30D');
   const { width } = useWindowDimensions();
   const wide = width >= 920;
   const r = RANGES.find(x => x.key === range);
-  const [historyFeed, setHistory] = useState(null);
-  const supportsHistory = Boolean(item.record.marketDate);
-  useEffect(() => {
-    if (!supportsHistory) return;
-    const controller = new AbortController();
-    const params = new URLSearchParams({ commodity: item.en, market: item.market, end: item.marketDate, days: String(r.days) });
-    fetchPrices('/api/gurgaon/history?' + params, controller.signal).then(body => {
-      setHistory({ range, records: body.records });
-    }).catch(error => {
-      if (!controller.signal.aborted) setHistory({ range, records: [], error: error.message });
-    });
-    return () => controller.abort();
-  }, [item.id, range, supportsHistory]);
-  const selectedHistory = historyFeed?.range === range ? historyFeed : null;
-  const days = useMemo(() => observations(item, [...records, ...(selectedHistory?.records || [])], r.days),
-    [item, records, selectedHistory, r.days]);
+  const days = useMemo(() => observations(item, r.days), [item, r.days]);
   const months = useMemo(() => monthlyAverages(days), [days]);
-  const completeDays = days.filter(d => d.low !== null && d.high !== null);
-  const highs = days.map(d => d.high).filter(Number.isFinite);
-  const lows = days.map(d => d.low).filter(Number.isFinite);
-  const high = highs.length ? Math.max(...highs) : null;
-  const low = lows.length ? Math.min(...lows) : null;
-  const avg = days.length ? days.reduce((sum, d) => sum + d.modal, 0) / days.length : null;
+  const modals = days.map(d => d.modal);
+  const high = modals.length ? Math.max(...modals) : null;
+  const low = modals.length ? Math.min(...modals) : null;
+  const avg = days.length ? modals.reduce((sum, v) => sum + v, 0) / days.length : null;
   const change = days.length > 1 && days[0].modal > 0 ? (item.price / days[0].modal - 1) * 100 : null;
   const recent = days.slice(-6).reverse();
-  const unitLabel = item.record.normalizedPricesPerKg ? (item.record.normalizedUnit === 'INR/QUINTAL' ? 'CALCULATED ₹/KG' : '₹/KG') : item.unit.toUpperCase();
-  const historyNote = selectedHistory?.error || (supportsHistory && !selectedHistory ? 'Loading market history…' :
-    days.length < 2 ? 'A trend needs two market dates for this commodity and market.' :
-    'Based on reported market dates through ' + item.marketDate + '.');
+  const sourceNote = item.source === 'data.gov.in'
+    ? 'Data.gov.in · mean of ' + (item.mandis || 1) + ' Gurgaon mandi' + (item.mandis > 1 ? 's' : '')
+    : 'Agmarknet · Gurgaon district weighted average';
+  const historyNote = days.length < 2 ? 'A trend needs at least two reported dates for this vegetable.'
+    : days.length + ' reported dates, ' + days[0].dateKey + ' to ' + days[days.length - 1].dateKey
+      + '. Dates with no report are left blank, not estimated. Prices are ₹/kg (Rs/quintal ÷ 100).';
 
   const live = (
     <View style={styles.live}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={styles.liveDot} />
-        <Text style={styles.liveLabel}>MODAL PRICE · {unitLabel}</Text>
+        <Text style={styles.liveLabel}>MODAL PRICE · ₹/KG</Text>
       </View>
       <Text style={styles.big}>{amount(item.price, item.symbol)}</Text>
-      <Text style={[styles.today, { color: item.freshness === 'CURRENT' ? colors.mintOnDark : colors.pinkOnDark }]}>
-        {item.freshness.replace('_', ' ')} · {item.marketDate}
-      </Text>
-      <Text style={styles.liveNote}>{[item.record.source, item.record.market, item.record.variety, item.record.grade].filter(Boolean).join(' · ')}</Text>
+      <Text style={[styles.today, { color: colors.mintOnDark }]}>GURGAON DISTRICT AVERAGE</Text>
+      <Text style={styles.liveNote}>{sourceNote}</Text>
     </View>
   );
 
@@ -85,7 +68,7 @@ export default function Detail({ item, records, lang, onClose }) {
           ))}
         </View>
       </View>
-      {completeDays.length > 0 && <PriceChart data={completeDays} symbol={item.symbol} unit={item.unit} />}
+      {days.length > 0 && <PriceChart data={days} symbol={item.symbol} unit={item.unit} />}
       <Text style={styles.foot}>{historyNote}</Text>
     </Card>
   );
@@ -100,18 +83,19 @@ export default function Detail({ item, records, lang, onClose }) {
 
   const table = (
     <Card>
-      <Text style={styles.cardTitle}>Recent days</Text>
+      <Text style={styles.cardTitle}>Recent reports</Text>
       <View style={styles.tr}>
-        {['DATE', 'LOW', 'MODAL', 'HIGH'].map((h, i) => (
+        {['DATE', 'MODAL', 'CHANGE'].map((h, i) => (
           <Text key={h} style={[styles.th, i === 0 ? { flex: 1.2, textAlign: 'left' } : { flex: 1 }]}>{h}</Text>
         ))}
       </View>
       {recent.map((d, i) => (
         <View key={i} style={[styles.tr, styles.trBody]}>
           <Text style={[styles.td, { flex: 1.2, textAlign: 'left', color: colors.ink }]}>{dayMon(d.date)}</Text>
-          <Text style={[styles.td, { flex: 1 }]}>{amount(d.low)}</Text>
           <Text style={[styles.td, { flex: 1, fontWeight: '700', color: colors.green500 }]}>{d.modal.toFixed(2)}</Text>
-          <Text style={[styles.td, { flex: 1 }]}>{amount(d.high)}</Text>
+          <Text style={[styles.td, { flex: 1, color: d.change == null ? colors.muted : d.change > 0 ? colors.green400 : d.change < 0 ? colors.pink : colors.muted }]}>
+            {d.change == null ? '—' : d.change === 0 ? '0.00' : (d.change > 0 ? '▲ +' : '▼ ') + d.change.toFixed(2)}
+          </Text>
         </View>
       ))}
     </Card>

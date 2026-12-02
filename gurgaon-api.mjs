@@ -1,67 +1,64 @@
-import { fetchDataGov, fetchMandiBhav, fetchMandiBhavHistory, normalizeDataGov, normalizeMandiBhav } from './mandi-services.js';
+import { loadDistrict, loadStatus, isPersistent } from './gurgaon-store.mjs';
+import { refreshPrices, validPrice, fromDataGovDate, isGurgaon, indiaToday, LOCATION } from './gurgaon-update.mjs';
+import { fetchDataGov } from './mandi-services.mjs';
+import { DISPLAY_NAMES } from './commodities.mjs';
 
-// All markets in Gurgaon district, Haryana.
-const location = { state: 'Haryana', district: 'Gurgaon', markets: [] };
-const providers = [
-  { name: 'data.gov.in', fetch: fetchDataGov, normalize: normalizeDataGov },
-  { name: 'MandiBhavAajKa', fetch: fetchMandiBhav, normalize: normalizeMandiBhav },
-];
-
-function belongsToGurgaon(record) {
-  return String(record.state).trim().toLowerCase() === 'haryana'
-    && ['gurgaon', 'gurugram'].includes(String(record.district).trim().toLowerCase());
-}
-
-function send(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+function send(res, status, body, cache = 'no-store') {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache });
   res.end(JSON.stringify(body));
 }
 
-export async function gurgaonApi(req, res) {
-  if (req.method !== 'GET') return send(res, 405, { error: 'Use GET to load market prices.' });
-  const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/api/gurgaon/history') {
-    const commodity = url.searchParams.get('commodity')?.trim();
-    const market = url.searchParams.get('market')?.trim();
-    const end = url.searchParams.get('end') || '';
-    const days = Number(url.searchParams.get('days'));
-    const endDate = new Date(end + 'T00:00:00Z');
-    if (!commodity || commodity.length > 150 || !market || market.length > 150 || ![7, 30, 90, 365].includes(days)
-        || !/^\d{4}-\d{2}-\d{2}$/.test(end) || !Number.isFinite(endDate.getTime())
-        || endDate.toISOString().slice(0, 10) !== end) {
-      return send(res, 400, { error: 'Invalid commodity, market, market date or history range.' });
-    }
-    const startDate = new Date(endDate);
-    startDate.setUTCDate(endDate.getUTCDate() - days + 1);
-    try {
-      const history = await fetchMandiBhavHistory({ ...location, markets: [market] }, commodity, startDate.toISOString().slice(0, 10), end, days);
-      return send(res, 200, { records: history.filter(belongsToGurgaon) });
-    } catch (error) {
-      return send(res, 502, { error: safeMessage(error) });
-    }
-  }
-  if (url.pathname !== '/api/gurgaon') return send(res, 404, { error: 'Unknown market route.' });
-
-  const results = await Promise.allSettled(providers.map(provider => provider.fetch(location)));
-  const retrievedAt = new Date().toISOString();
-  const records = [];
-  const errors = [];
-  results.forEach((result, index) => {
-    const provider = providers[index];
-    if (result.status === 'rejected') {
-      errors.push({ source: provider.name, message: safeMessage(result.reason) });
-      return;
-    }
-    const normalized = result.value.records.map(row => provider.normalize(row, retrievedAt));
-    records.push(...normalized.filter(belongsToGurgaon));
-  });
-  send(res, errors.length === providers.length ? 502 : 200, { records, errors, retrievedAt });
+// Stored prices are Rs/Quintal exactly as published; the API converts to Rs/kg (divide by 100) for display.
+function toResponse(doc, status) {
+  const commodities = Object.entries(doc.district).map(([key, entry]) => ({
+    key, commodity: DISPLAY_NAMES[key] || entry.commodity,
+    series: entry.records.map(([date, quintal, arrival, source, mandis]) => ({
+      date, modal: quintal / 100, arrival: arrival ?? null, source: source || 'agmarknet-report', ...(mandis ? { mandis } : {}),
+    })),
+  })).filter(c => c.series.length);
+  return {
+    state: 'Haryana', district: 'Gurgaon', basis: 'District average', unit: 'INR/KG',
+    commodities, checkedAt: status.checkedAt || null, updatedAt: status.updatedAt || null,
+    persistent: isPersistent(), error: status.lastError || null,
+  };
 }
 
-function safeMessage(error) {
-  let message = String(error?.message || 'Price service unavailable.');
-  for (const key of [process.env.DATAGOV_API_KEY, process.env.MANDI_API_KEY]) {
-    if (key) message = message.replaceAll(key, '[redacted]');
+export async function gurgaonApi(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+
+  // Called by the Vercel cron job (and by hand with the secret) to look for newer prices.
+  if (url.pathname === '/api/gurgaon/refresh') {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || req.headers.authorization !== `Bearer ${secret}`) return send(res, 401, { error: 'Unauthorized.' });
+    return send(res, 200, await refreshPrices({ force: true }));
   }
-  return message;
+  // Mandi-wise rows straight from Data.gov.in. Nothing here is stored or mixed into the district series.
+  if (url.pathname === '/api/gurgaon/live') {
+    if (req.method !== 'GET') return send(res, 405, { error: 'Use GET to load market prices.' });
+    try {
+      const today = indiaToday();
+      const perKg = v => { const n = validPrice(v); return n === null ? null : n / 100; };
+      const { records } = await fetchDataGov(LOCATION);
+      const rows = records.filter(isGurgaon).map(r => ({
+        commodity: String(r.commodity || '').trim(), market: String(r.market || '').trim(),
+        variety: r.variety || null, grade: r.grade || null, date: fromDataGovDate(r.arrival_date),
+        min: perKg(r.min_price), modal: perKg(r.modal_price), max: perKg(r.max_price),
+      })).filter(r => r.commodity && r.market && r.date && r.date <= today && r.modal !== null);
+      return send(res, 200, { rows, fetchedAt: new Date().toISOString() }, 'public, s-maxage=300, stale-while-revalidate=600');
+    } catch (error) {
+      const missingKey = /DATAGOV_API_KEY/.test(String(error?.message));
+      return send(res, missingKey ? 503 : 502, { error: missingKey ? 'Data.gov.in key is not configured.' : 'Data.gov.in is not responding right now.' });
+    }
+  }
+  if (req.method !== 'GET') return send(res, 405, { error: 'Use GET to load market prices.' });
+  if (url.pathname !== '/api/gurgaon') return send(res, 404, { error: 'Unknown market route.' });
+
+  try {
+    // Look for newer prices at most every 30 minutes; the board never waits on, or breaks because of, this check.
+    await refreshPrices().catch(() => {});
+    const [doc, status] = await Promise.all([loadDistrict(), loadStatus().catch(() => ({}))]);
+    send(res, 200, toResponse(doc, status), 'public, s-maxage=300, stale-while-revalidate=600');
+  } catch (error) {
+    send(res, 502, { error: 'Price data is unavailable right now.' });
+  }
 }

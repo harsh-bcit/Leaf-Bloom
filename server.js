@@ -31,7 +31,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/gurgaon' || url.pathname.startsWith('/api/gurgaon/')) {
     return gurgaonApi(req, res);
   }
-  const requested = url.pathname === '/' ? '/index.html' : url.pathname;
+  const requested = url.pathname === '/' || url.pathname === '/live' || url.pathname === '/live/' ? '/index.html' : url.pathname;
   let pathname;
   try { pathname = decodeURIComponent(requested); } catch { res.writeHead(400); res.end(); return; }
   const safePath = path.resolve(webRoot, `.${pathname}`);
