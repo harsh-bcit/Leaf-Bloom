@@ -39,11 +39,13 @@ export function makeItems(commodities = []) {
     const series = (c.series || []).filter(r => Number.isFinite(r.modal) && r.modal > 0 && r.date);
     if (!series.length) continue;
     const latest = series[series.length - 1];
+    const prev = series.length > 1 ? series[series.length - 2] : null;
+    const changePct = prev && prev.modal > 0 ? ((latest.modal - prev.modal) / prev.modal) * 100 : 0;
     const [translation, category, alias] = labels[c.key] || [];
     items.push({
       id: c.key, key: c.key, series, en: c.commodity, hi: translation || c.commodity, alias: alias || '',
       category: category || (c.group === 'Fruits' ? 'Fruit' : 'Vegetable'), symbol: '₹', unit: '/kg', price: latest.modal,
-      latest, market: '', variety: '', source: latest.source, mandis: latest.mandis || null,
+      changePct, latest, market: '', variety: '', source: latest.source, mandis: latest.mandis || null,
     });
   }
   return items.sort((a, b) => a.en.localeCompare(b.en));

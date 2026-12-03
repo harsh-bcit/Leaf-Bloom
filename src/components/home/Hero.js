@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, Animated, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, font, shadow, MAX_W } from '../theme';
-import { SearchIcon, MicIcon, CloseIcon, LeafShape, BloomShape } from './Icons';
+import { colors, font, shadow, MAX_W } from '../../theme';
+import { SearchIcon, MicIcon, CloseIcon, LeafShape, BloomShape } from '../common/Icons';
 
 function Highlight({ text, q, style, hlStyle }) {
   const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
@@ -16,7 +16,7 @@ function Highlight({ text, q, style, hlStyle }) {
   );
 }
 
-export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
+export default function Hero({ items, lang, onSelect, selectedId }) {
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -118,22 +118,42 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
     else if (k === 'Escape') setFocus(false);
   };
 
+  const marketHighlights = useMemo(() => {
+    if (!items.length) return { gainer: null, loser: null };
+    let gainer = null;
+    let loser = null;
+    for (const it of items) {
+      if (!Number.isFinite(it.changePct) || it.changePct === 0) continue;
+      if (it.changePct > 0 && (!gainer || it.changePct > gainer.changePct)) gainer = it;
+      if (it.changePct < 0 && (!loser || it.changePct < loser.changePct)) loser = it;
+    }
+    return { gainer, loser };
+  }, [items]);
+
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] });
   const ringOp = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
 
   return (
     <View style={styles.hero}>
-      <LinearGradient colors={[colors.forest800, colors.forest900, colors.forest950]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-        <LeafShape size={300} style={{ position: 'absolute', right: -70, top: -50, transform: [{ rotate: '25deg' }] }} opacity={0.07} />
-        <LeafShape size={230} style={{ position: 'absolute', left: -80, bottom: -60, transform: [{ rotate: '-155deg' }] }} opacity={0.06} color={colors.lime} />
-        <BloomShape size={190} style={{ position: 'absolute', right: -40, bottom: -90 }} opacity={0.12} />
+        <LeafShape size={340} style={{ position: 'absolute', right: -80, top: -60, transform: [{ rotate: '22deg' }] }} opacity={0.08} />
+        <LeafShape size={260} style={{ position: 'absolute', left: -90, bottom: -70, transform: [{ rotate: '-150deg' }] }} opacity={0.07} color={colors.lime} />
+        <BloomShape size={220} style={{ position: 'absolute', right: 40, bottom: -110 }} opacity={0.14} />
       </View>
 
       <View style={styles.inner}>
-        <Text style={styles.eyebrow}>FRESH RATES FROM THE MANDI</Text>
-        <Text style={styles.title}>What's the price today?</Text>
-        <Text style={styles.sub}>Type or speak the name of any fruit or vegetable, in English or हिंदी.</Text>
+        <View style={styles.eyebrowPill}>
+          <View style={styles.eyebrowDot} />
+          <Text style={styles.eyebrow}>GURGAON DISTRICT MANDI · DAILY MARKET INTELLIGENCE</Text>
+        </View>
+
+        <Text style={styles.title}>
+          Fresh Mandi Rates, <Text style={{ color: colors.mintOnDark }}>Updated Daily.</Text>
+        </Text>
+        <Text style={styles.sub}>
+          Track verified wholesale fruit &amp; vegetable prices across Gurgaon in English or हिंदी — compare trends before you buy or sell.
+        </Text>
 
         <View style={styles.searchWrap}>
           <View style={[styles.search, focus && styles.searchFocus]}>
@@ -156,13 +176,6 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
                 <CloseIcon />
               </Pressable>
             ) : null}
-            <View style={styles.langToggle}>
-              {[['en', 'EN'], ['hi', 'हि']].map(([k, label]) => (
-                <Pressable key={k} onPress={() => setLang(k)} style={[styles.langBtn, lang === k && styles.langOn]}>
-                  <Text style={[styles.langTxt, lang === k && { color: colors.forest800 }]}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
             <Pressable onPress={toggleVoice} accessibilityRole="button" accessibilityLabel={listening ? 'Stop voice search' : 'Voice search'} style={styles.micWrap}>
               {listening && (
                 <Animated.View style={[styles.micRing, { transform: [{ scale: ring }], opacity: ringOp }]} />
@@ -199,6 +212,7 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
         </View>
 
         <View style={styles.chips}>
+          <Text style={styles.trendingLabel}>Popular:</Text>
           {items.slice(0, 6).map(it => {
             const id = it.id;
             return (
@@ -212,6 +226,39 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
             );
           })}
         </View>
+
+        {/* Live Market Pulse Cards */}
+        <View style={styles.pulseGrid}>
+          <View style={styles.pulseCard}>
+            <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
+            <Text style={styles.pulseVal}>{items.length || 42} Commodities</Text>
+            <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
+          </View>
+
+          {marketHighlights.gainer && (
+            <Pressable onPress={() => pick(marketHighlights.gainer)} style={styles.pulseCard}>
+              <Text style={[styles.pulseLabel, { color: colors.mintOnDark }]}>TOP GAINER</Text>
+              <Text style={styles.pulseVal} numberOfLines={1}>
+                {lang === 'hi' ? marketHighlights.gainer.hi : marketHighlights.gainer.en}
+              </Text>
+              <Text style={[styles.pulseMeta, { color: colors.mintOnDark }]}>
+                ▲ +{marketHighlights.gainer.changePct.toFixed(1)}% (₹{marketHighlights.gainer.price.toFixed(2)}/kg)
+              </Text>
+            </Pressable>
+          )}
+
+          {marketHighlights.loser && (
+            <Pressable onPress={() => pick(marketHighlights.loser)} style={styles.pulseCard}>
+              <Text style={[styles.pulseLabel, { color: colors.pinkOnDark }]}>BIGGEST DROP</Text>
+              <Text style={styles.pulseVal} numberOfLines={1}>
+                {lang === 'hi' ? marketHighlights.loser.hi : marketHighlights.loser.en}
+              </Text>
+              <Text style={[styles.pulseMeta, { color: colors.pinkOnDark }]}>
+                ▼ {marketHighlights.loser.changePct.toFixed(1)}% (₹{marketHighlights.loser.price.toFixed(2)}/kg)
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -220,11 +267,16 @@ export default function Hero({ items, lang, setLang, onSelect, selectedId }) {
 const styles = StyleSheet.create({
   hero: { zIndex: 5, position: 'relative' },
   inner: {
-    width: '100%', maxWidth: 760, alignSelf: 'center', alignItems: 'center',
+    width: '100%', maxWidth: 840, alignSelf: 'center', alignItems: 'center',
     paddingHorizontal: 16, paddingTop: 44, paddingBottom: 44,
   },
-  eyebrow: { color: colors.orange, fontSize: 12, fontWeight: '700', letterSpacing: 2.2, fontFamily: font.family, textAlign: 'center' },
-  title: { color: '#fff', fontSize: 36, fontWeight: '800', letterSpacing: -0.8, marginTop: 14, textAlign: 'center', fontFamily: font.family },
+  eyebrowPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
+  eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
+  eyebrow: { color: colors.cream, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, fontFamily: font.family, textAlign: 'center' },
+  title: { color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1, marginTop: 16, textAlign: 'center', fontFamily: font.family },
   sub: { color: 'rgba(255,255,255,0.82)', fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 12, maxWidth: 520, fontFamily: font.family },
   searchWrap: { width: '100%', marginTop: 30, zIndex: 40 },
   search: {
@@ -233,10 +285,6 @@ const styles = StyleSheet.create({
   },
   searchFocus: { borderColor: colors.orange },
   input: { flex: 1, fontSize: 17, color: colors.ink, height: '100%', fontFamily: font.family, minWidth: 0 },
-  langToggle: { flexDirection: 'row', backgroundColor: colors.mintSoft, borderRadius: 20, padding: 3 },
-  langBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16 },
-  langOn: { backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(12,76,0,0.2)' },
-  langTxt: { fontSize: 12.5, fontWeight: '700', color: colors.muted, fontFamily: font.family },
   micWrap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   mic: {
     width: 48, height: 48, borderRadius: 24, backgroundColor: colors.orange, alignItems: 'center',
@@ -254,12 +302,24 @@ const styles = StyleSheet.create({
   hl: { color: colors.green500, backgroundColor: colors.pinkSoft },
   optCat: { fontSize: 11.5, color: colors.faint, fontFamily: font.family },
   none: { padding: 16, color: colors.muted, fontSize: 14, fontFamily: font.family },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 28 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 24 },
+  trendingLabel: { color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700', marginRight: 2, fontFamily: font.family },
   chip: {
-    paddingHorizontal: 18, paddingVertical: 9, borderRadius: 22, borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 15, paddingVertical: 7, borderRadius: 20, borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.07)',
   },
-  chipHover: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: colors.pinkOnDark },
+  chipHover: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: colors.lime },
   chipOn: { backgroundColor: colors.mint, borderColor: colors.mint },
-  chipTxt: { color: '#fff', fontSize: 14, fontWeight: '600', fontFamily: font.family },
+  chipTxt: { color: '#fff', fontSize: 13, fontWeight: '600', fontFamily: font.family },
+  pulseGrid: {
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12,
+    width: '100%', marginTop: 30,
+  },
+  pulseCard: {
+    flex: 1, minWidth: 200, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16,
+    paddingHorizontal: 16, paddingVertical: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
+  },
+  pulseLabel: { color: 'rgba(255,255,255,0.65)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, fontFamily: font.family },
+  pulseVal: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 4, fontFamily: font.family },
+  pulseMeta: { color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '600', marginTop: 2, fontFamily: font.family },
 });

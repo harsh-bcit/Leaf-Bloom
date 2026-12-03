@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path, Line, Text as SvgText, Rect, Circle, G } from 'react-native-svg';
-import { colors, font } from '../theme';
-import { niceTicks, mmdd, isoDate, monYY } from '../utils';
+import { colors, font } from '../../theme';
+import { niceTicks, mmdd, isoDate, monYY } from '../../utils/format';
 
 const PAD = { l: 44, r: 12, t: 12, b: 28 };
 

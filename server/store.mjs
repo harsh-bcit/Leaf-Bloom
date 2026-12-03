@@ -1,13 +1,14 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { normalizeCommodity } from './commodities.mjs';
 
 // Persistence for price records.
 //  - Vercel: Upstash Redis over REST (Vercel Marketplace "Upstash Redis" / KV). The function filesystem is
 //    read-only and ephemeral there, so files cannot hold updates.
 //  - Local (server.js): a JSON file at data/gurgaon-store.json.
 // Without a persistent backend on Vercel the app serves the bundled seed read-only and never pretends to save.
-const SEED_FILE = new URL('./data/gurgaon-seed.json', import.meta.url);
-const LOCAL_FILE = new URL('./data/gurgaon-store.json', import.meta.url);
+const SEED_FILE = new URL('../data/gurgaon-seed.json', import.meta.url);
+const LOCAL_FILE = new URL('../data/gurgaon-store.json', import.meta.url);
 const KEY = 'leafbloom:gurgaon:v1:';
 
 const kvUrl = () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -82,9 +83,130 @@ export function mergeSeed(stored, seed) {
   return stored;
 }
 
+function supabaseConfig() {
+  const url = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+    || process.env.SUPABASE_ANON_KEY
+    || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return { url: url.replace(/\/+$/, ''), key };
+}
+
+async function loadFromSupabase() {
+  const cfg = supabaseConfig();
+  if (!cfg) return null;
+
+  const endpoint = `${cfg.url}/rest/v1/mandi_records?select=price_date,commodity_key,commodity_name,commodity_group,modal_quintal,arrival_mt,source&order=price_date.asc`;
+  const res = await fetch(endpoint, {
+    headers: {
+      apikey: cfg.key,
+      Authorization: `Bearer ${cfg.key}`,
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Supabase read failed (${res.status}): ${errText.slice(0, 140)}`);
+  }
+
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length) return null;
+
+  const base = loadSeed();
+  const byKeyDate = new Map();
+
+  for (const r of rows) {
+    const date = String(r.price_date || '').slice(0, 10);
+    const key = normalizeCommodity(r.commodity_key || r.commodity_name);
+    const quintal = Number(r.modal_quintal);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !key || !Number.isFinite(quintal) || quintal <= 0) continue;
+
+    const arrival = r.arrival_mt == null || r.arrival_mt === '' ? null : Number(r.arrival_mt);
+    const arrivalVal = arrival !== null && Number.isFinite(arrival) ? arrival : null;
+    const source = r.source || 'supabase-mandi';
+
+    const slotKey = `${key}::${date}`;
+    const cur = byKeyDate.get(slotKey) ?? {
+      key,
+      commodity: r.commodity_name || key,
+      group: r.commodity_group || null,
+      date,
+      weightedSum: 0,
+      arrivalSum: 0,
+      modalSum: 0,
+      count: 0,
+      source,
+    };
+
+    if (arrivalVal !== null && arrivalVal > 0) {
+      cur.weightedSum += quintal * arrivalVal;
+      cur.arrivalSum += arrivalVal;
+    }
+    cur.modalSum += quintal;
+    cur.count += 1;
+    if (arrivalVal !== null) {
+      cur.latestArrival = (cur.latestArrival ?? 0) + arrivalVal;
+    }
+    byKeyDate.set(slotKey, cur);
+  }
+
+  if (!byKeyDate.size) return null;
+
+  const groupedByCommodity = new Map();
+  for (const item of byKeyDate.values()) {
+    const finalQuintal = item.arrivalSum > 0 ? item.weightedSum / item.arrivalSum : item.modalSum / item.count;
+    const finalArrival = item.arrivalSum > 0 ? item.arrivalSum : null;
+    const list = groupedByCommodity.get(item.key) ?? {
+      commodity: item.commodity,
+      group: item.group,
+      records: [],
+    };
+    if (!list.group && item.group) list.group = item.group;
+    list.records.push([item.date, Number(finalQuintal.toFixed(2)), finalArrival, item.source]);
+    groupedByCommodity.set(item.key, list);
+  }
+
+  for (const [key, data] of groupedByCommodity.entries()) {
+    data.records.sort((a, b) => a[0].localeCompare(b[0]));
+    const existing = base.district[key];
+    if (!existing) {
+      base.district[key] = data;
+    } else {
+      existing.group ??= data.group;
+      const dateMap = new Map(existing.records.map(rec => [rec[0], rec]));
+      for (const rec of data.records) {
+        dateMap.set(rec[0], rec);
+      }
+      existing.records = [...dateMap.values()].sort((a, b) => a[0].localeCompare(b[0]));
+    }
+  }
+
+  return base;
+}
+
+let lastDistrictSource = 'folder';
+
+export function getDistrictSource() {
+  return lastDistrictSource;
+}
+
 export async function loadDistrict() {
+  const fromSb = await loadFromSupabase().catch(() => null);
+  if (fromSb) {
+    lastDistrictSource = 'supabase';
+    return fromSb;
+  }
+
   const stored = await read('district');
-  return stored ? mergeSeed(stored, loadSeed()) : loadSeed();
+  if (stored) {
+    lastDistrictSource = 'server';
+    return mergeSeed(stored, loadSeed());
+  }
+
+  lastDistrictSource = 'folder';
+  return loadSeed();
 }
 export const saveDistrict = doc => write('district', doc);
 export const loadMarket = async key => (await read('market:' + key)) || null;

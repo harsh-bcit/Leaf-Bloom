@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
-import { colors, font, shadow, MAX_W } from '../theme';
-import { fetchPrices } from '../data';
-import { amount, clock } from '../utils';
+import { colors, font, shadow, MAX_W } from '../../theme';
+import { fetchPrices } from '../../services/api';
+import { amount, clock } from '../../utils/format';
 
-const logoMark = require('../../assets/logo-mark.png');
+const logoMark = require('../../../assets/logo-mark.png');
 const HEADS = ['COMMODITY', 'MARKET', 'MIN', 'MODAL', 'MAX', 'DATE'];
 const FLEX = [1.6, 1.5, 0.8, 0.9, 0.8, 1.1];
 

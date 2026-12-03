@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import { colors, font, shadow, MAX_W } from '../theme';
-import { RANGES, observations, monthlyAverages } from '../data';
-import { amount, pct, dayMon } from '../utils';
+import { colors, font, shadow, MAX_W } from '../../theme';
+import { RANGES, observations, monthlyAverages } from '../../services/api';
+import { amount, pct, dayMon } from '../../utils/format';
 import { PriceChart, MonthlyBars } from './Charts';
-import { ArrowLeftIcon } from './Icons';
+import { ArrowLeftIcon } from '../common/Icons';
 
 const Stat = ({ label, value, tone }) => (
   <View style={styles.stat}>
@@ -156,11 +156,17 @@ const styles = StyleSheet.create({
   liveNote: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 18, fontFamily: font.family },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  stat: { flexBasis: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 16, padding: 16, boxShadow: shadow.card },
+  stat: {
+    flexBasis: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 16, padding: 16,
+    boxShadow: shadow.card, borderWidth: 1, borderColor: colors.line,
+  },
   statLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: colors.muted, fontFamily: font.family },
-  statVal: { fontSize: 22, fontWeight: '800', color: colors.forest800, marginTop: 8, letterSpacing: -0.4, fontFamily: font.family },
+  statVal: {
+    fontSize: 22, fontWeight: '800', color: colors.forest800, marginTop: 8, letterSpacing: -0.4,
+    fontFamily: font.family, fontVariant: ['tabular-nums'],
+  },
 
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 18, boxShadow: shadow.card },
+  card: { backgroundColor: '#fff', borderRadius: 20, padding: 18, boxShadow: shadow.card, borderWidth: 1, borderColor: colors.line },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   cardTitle: { fontSize: 17, fontWeight: '800', color: colors.forest800, fontFamily: font.family },
   seg: { flexDirection: 'row', backgroundColor: colors.mintSoft, borderRadius: 22, padding: 3 },

@@ -35,6 +35,13 @@ export const ArrowLeftIcon = ({ size = 18, color = '#0C4C00' }) => (
   </Svg>
 );
 
+export const UserIcon = ({ size = 18, color = '#0C4C00' }) => (
+  <Svg {...base(size, color)}>
+    <Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <Circle cx="12" cy="7" r="4" />
+  </Svg>
+);
+
 // Decorative leaf, used in the hero background
 export const LeafShape = ({ size = 220, color = '#fff', opacity = 0.06, style }) => (
   <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>

@@ -1,6 +1,6 @@
-import { fetchDataGov } from './mandi-services.mjs';
+import { fetchDataGov } from './mandi-client.mjs';
 import { normalizeCommodity, normalizeMarket } from './commodities.mjs';
-import { backend, isPersistent, loadDistrict, saveDistrict, loadMarket, saveMarket, loadStatus, saveStatus } from './gurgaon-store.mjs';
+import { backend, isPersistent, loadDistrict, saveDistrict, loadMarket, saveMarket, loadStatus, saveStatus } from './store.mjs';
 
 export const LOCATION = { state: 'Haryana', district: 'Gurgaon', markets: [] };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

@@ -20,3 +20,4 @@ For development with hot reload, run `npm run web` and use the URL Expo prints. 
 ## Deploy on Vercel
 
 Vercel does not run `server.js`; the functions in `api/gurgaon/` reuse `gurgaon-api.mjs`. Add `DATAGOV_API_KEY` and `CRON_SECRET` under Project Settings, Environment Variables, connect an Upstash Redis store to the project, then redeploy. Test `https://your-site.vercel.app/api/gurgaon`.
+# Leaf-Bloom

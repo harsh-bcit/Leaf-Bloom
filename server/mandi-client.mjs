@@ -1,6 +1,23 @@
+import { readFileSync, existsSync } from 'node:fs';
+
 // Data.gov.in (Agmarknet daily mandi prices) client. This is the only live price source.
 const DATA_GOV_RESOURCE = '9ef84268-d588-465a-a308-a864a43d0070';
 const DATA_GOV_LIMIT = 100;
+
+function readEnvKey(name) {
+  if (process.env[name]) return process.env[name];
+  const envFile = new URL('../.env', import.meta.url);
+  if (!existsSync(envFile)) return '';
+  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0 && trimmed.slice(0, eq).trim() === name) {
+      return trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
+    }
+  }
+  return '';
+}
 
 function apiErrorMessage(body, source, status) {
   const message = body?.error?.message || body?.error || body?.message;
@@ -24,8 +41,9 @@ async function getJson(url, options, source) {
 }
 
 export async function fetchDataGov({ state, district }) {
-  const key = process.env.DATAGOV_API_KEY;
+  const key = readEnvKey('DATAGOV_API_KEY');
   if (!key) throw new Error('DATAGOV_API_KEY is missing from .env');
+  process.env.DATAGOV_API_KEY ||= key;
   const records = [];
   let offset = 0;
   let total = Infinity;

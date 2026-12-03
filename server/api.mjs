@@ -1,6 +1,6 @@
-import { loadDistrict, loadStatus, isPersistent } from './gurgaon-store.mjs';
-import { refreshPrices, validPrice, fromDataGovDate, isGurgaon, indiaToday, LOCATION } from './gurgaon-update.mjs';
-import { fetchDataGov } from './mandi-services.mjs';
+import { loadDistrict, loadStatus, isPersistent, getDistrictSource } from './store.mjs';
+import { refreshPrices, validPrice, fromDataGovDate, isGurgaon, indiaToday, LOCATION } from './updater.mjs';
+import { fetchDataGov } from './mandi-client.mjs';
 import { DISPLAY_NAMES } from './commodities.mjs';
 
 function send(res, status, body, cache = 'no-store') {
@@ -16,9 +16,17 @@ function toResponse(doc, status) {
       date, modal: quintal / 100, arrival: arrival ?? null, source: source || 'agmarknet-report', ...(mandis ? { mandis } : {}),
     })),
   })).filter(c => c.series.length);
+  const hasDataGov = commodities.some(c => c.series.some(s => s.source === 'data.gov.in'));
+  const storeSource = getDistrictSource();
+  const dataSource = !commodities.length
+    ? 'none'
+    : hasDataGov
+      ? 'api'
+      : storeSource;
+
   return {
     state: 'Haryana', district: 'Gurgaon', basis: 'District average', unit: 'INR/KG',
-    commodities, checkedAt: status.checkedAt || null, updatedAt: status.updatedAt || null,
+    commodities, dataSource, checkedAt: status.checkedAt || null, updatedAt: status.updatedAt || null,
     persistent: isPersistent(), error: status.lastError || null,
   };
 }
@@ -62,6 +70,7 @@ export async function gurgaonApi(req, res) {
     const [doc, status] = await Promise.all([loadDistrict(), loadStatus().catch(() => ({}))]);
     send(res, 200, toResponse(doc, status), 'public, s-maxage=300, stale-while-revalidate=600');
   } catch (error) {
-    send(res, 502, { error: 'Price data is unavailable right now.' });
+    console.error('District API failed:', error);
+    send(res, 502, { error: 'Price data is unavailable right now.', detail: String(error?.message || error) });
   }
 }
