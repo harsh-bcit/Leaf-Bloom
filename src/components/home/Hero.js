@@ -235,7 +235,9 @@ export default function Hero({ items, lang, onSelect, selectedId }) {
         <View style={styles.pulseGrid}>
           <View style={styles.pulseCard}>
             <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
-            <Text style={styles.pulseVal}>{items.length || 42} Commodities</Text>
+            <Text style={styles.pulseVal}>
+              {items.length} Commodities
+            </Text>
             <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
           </View>
 

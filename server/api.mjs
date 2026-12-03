@@ -147,12 +147,14 @@ export async function gurgaonApi(req, res) {
   let role;
 
   try {
-    role = await getRequestRole(req);
-  } catch {
-    return send(res, 401, {
-      error: 'Unable to verify user session.',
-    });
-  }
+  role = await getRequestRole(req);
+} catch (error) {
+  console.error('Auth verification failed:', error.message);
+
+  return send(res, 401, {
+    error: 'Unable to verify user session.',
+  });
+}
 
   try {
     if (url.pathname === '/api/gurgaon/refresh') {
