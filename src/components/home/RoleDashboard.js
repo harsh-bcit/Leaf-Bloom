@@ -5,9 +5,15 @@ import { colors, font, shadow, MAX_W } from '../../theme';
 import { amount, pct } from '../../utils/format';
 import { LeafShape, BloomShape } from '../common/Icons';
 
-// Role-specific home panel for signed-in merchants and consumers.
+// Role-specific home panel for signed-in users.
 // Prices in `items` are already priced for the signed-in role by the API, so everything here is derived from them.
 const ROLE = {
+  owner: {
+    label: 'OWNER',
+    badge: colors.green600,
+    title: 'Owner dashboard',
+    intro: 'Review government prices, manage pricing settings and refresh mandi data.',
+  },
   merchant: {
     label: 'MERCHANT',
     badge: colors.pinkDeep,
@@ -24,7 +30,7 @@ const ROLE = {
   consumer: {
     label: 'CONSUMER',
     badge: colors.green600,
-    title: 'Your market today',
+    title: 'Consumer dashboard',
     intro: 'Every rate on this page is your consumer rate. See what got cheaper and estimate your shopping basket.',
     calcTitle: 'Shopping basket',
     calcSub: 'Pick what you need to see an estimated total for your basket.',
@@ -110,9 +116,6 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
   const remove = (id) => setBasket(prev => prev.filter(b => b.id !== id));
   const setQty = (id, qty) => setBasket(prev => prev.map(b => (b.id === id ? { ...b, qty: qty.replace(/[^0-9.]/g, '') } : b)));
 
-  const gainer = rising[0];
-  const dropper = falling[0];
-
   const welcome = (
     <View style={styles.welcome}>
       <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
@@ -126,24 +129,10 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
       </View>
       <Text style={styles.welcomeTitle}>{cfg.title}</Text>
       <Text style={styles.welcomeSub}>{cfg.intro}</Text>
-      {role !== 'merchant' && <View style={styles.stats}>
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>COMMODITIES</Text>
-          <Text style={styles.statVal}>{items.length}</Text>
-        </View>
-        <Pressable style={styles.stat} onPress={() => dropper && onSelect(dropper.id)}>
-          <Text style={[styles.statLabel, { color: colors.mintOnDark }]}>BIGGEST DROP</Text>
-          <Text style={styles.statVal} numberOfLines={1}>{dropper ? (lang === 'hi' ? dropper.hi : dropper.en) : '—'}</Text>
-          {!!dropper && <Text style={[styles.statMeta, { color: colors.mintOnDark }]}>▼ {pct(Math.abs(dropper.changePct), false)}</Text>}
-        </Pressable>
-        <Pressable style={styles.stat} onPress={() => gainer && onSelect(gainer.id)}>
-          <Text style={[styles.statLabel, { color: colors.pinkOnDark }]}>BIGGEST RISE</Text>
-          <Text style={styles.statVal} numberOfLines={1}>{gainer ? (lang === 'hi' ? gainer.hi : gainer.en) : '—'}</Text>
-          {!!gainer && <Text style={[styles.statMeta, { color: colors.pinkOnDark }]}>▲ {pct(gainer.changePct, false)}</Text>}
-        </Pressable>
-      </View>}
     </View>
   );
+
+  if (role === 'owner') return <View style={styles.outer}>{welcome}</View>;
 
   const calculator = (
     <View style={styles.panel}>
@@ -258,14 +247,6 @@ const styles = StyleSheet.create({
   hello: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontWeight: '600', fontFamily: font.family, flexShrink: 1 },
   welcomeTitle: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginTop: 12, fontFamily: font.family },
   welcomeSub: { color: 'rgba(255,255,255,0.82)', fontSize: 14.5, lineHeight: 22, marginTop: 6, maxWidth: 560, fontFamily: font.family },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 20 },
-  stat: {
-    flex: 1, minWidth: 150, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 16, paddingVertical: 13,
-  },
-  statLabel: { color: 'rgba(255,255,255,0.65)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, fontFamily: font.family },
-  statVal: { color: '#fff', fontSize: 19, fontWeight: '800', marginTop: 4, fontFamily: font.family },
-  statMeta: { fontSize: 12, fontWeight: '700', marginTop: 2, fontFamily: font.family },
 
   cols: { flexDirection: 'row', gap: 14, marginTop: 14, alignItems: 'flex-start' },
   panel: {

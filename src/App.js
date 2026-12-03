@@ -108,7 +108,7 @@ function Home({ accessToken }) {
         <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={home} onOpenAuth={() => setAuthOpen(true)} />
         <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
         <Hero items={items} lang={lang} onSelect={select} selectedId={selectedId} />
-        {(feed.role === 'merchant' || feed.role === 'consumer') && (
+        {['owner', 'merchant', 'consumer'].includes(feed.role) && (
           <RoleDashboard role={feed.role} user={user} items={items} lang={lang} onSelect={select} />
         )}
         {feed.role === 'owner' && feed.pricingSettings && (
