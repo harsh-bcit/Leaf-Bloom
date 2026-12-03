@@ -126,7 +126,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
       </View>
       <Text style={styles.welcomeTitle}>{cfg.title}</Text>
       <Text style={styles.welcomeSub}>{cfg.intro}</Text>
-      <View style={styles.stats}>
+      {role !== 'merchant' && <View style={styles.stats}>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>COMMODITIES</Text>
           <Text style={styles.statVal}>{items.length}</Text>
@@ -141,7 +141,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
           <Text style={styles.statVal} numberOfLines={1}>{gainer ? (lang === 'hi' ? gainer.hi : gainer.en) : '—'}</Text>
           {!!gainer && <Text style={[styles.statMeta, { color: colors.pinkOnDark }]}>▲ {pct(gainer.changePct, false)}</Text>}
         </Pressable>
-      </View>
+      </View>}
     </View>
   );
 

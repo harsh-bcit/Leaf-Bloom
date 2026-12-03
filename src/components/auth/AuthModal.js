@@ -189,7 +189,7 @@ export default function AuthModal({ visible, onClose }) {
                   <TextInput
                     value={name}
                     onChangeText={setName}
-                    placeholder="Jagpreet Singh"
+                    placeholder="Your Name"
                     placeholderTextColor={colors.faint}
                     style={styles.input}
                   />
