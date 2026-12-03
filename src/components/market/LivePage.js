@@ -4,13 +4,13 @@ import { colors, font, shadow, MAX_W } from '../../theme';
 import { fetchPrices } from '../../services/api';
 import { amount, clock } from '../../utils/format';
 
-const logoMark = require('../../../assets/logo-mark.png');
+const logoMark = require('../../../assets/logo-full.png');
 const HEADS = ['COMMODITY', 'MARKET', 'MIN', 'MODAL', 'MAX', 'DATE'];
 const FLEX = [1.6, 1.5, 0.8, 0.9, 0.8, 1.1];
 
-// Mandi-wise prices exactly as Data.gov.in publishes them (₹/kg = Rs/quintal ÷ 100). Separate from the district board.
-export default function LivePage() {
-  const [feed, setFeed] = useState({ rows: null, error: null });
+// Each row represents a reported market, variety and grade.
+export default function LivePage({ accessToken }) {
+  const [feed, setFeed] = useState({ rows: null, role: null, error: null });
   const [market, setMarket] = useState('All');
   const [query, setQuery] = useState('');
 
@@ -20,14 +20,16 @@ export default function LivePage() {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      fetchPrices('/api/gurgaon/live', signal)
-        .then(body => setFeed({ rows: body.rows, fetchedAt: body.fetchedAt, error: null }))
+      fetchPrices('/api/gurgaon/live', signal, accessToken)
+        .then(body => {
+          if (!signal.aborted) setFeed({ rows: body.rows, role: body.role, fetchedAt: body.fetchedAt, error: null });
+        })
         .catch(error => { if (!signal.aborted) setFeed(prev => ({ ...prev, error: error.message })); });
     };
     load();
     const timer = setInterval(load, 5 * 60 * 1000);
     return () => { clearInterval(timer); controller?.abort(); };
-  }, []);
+  }, [accessToken]);
 
   const markets = useMemo(() => ['All', ...[...new Set((feed.rows || []).map(r => r.market))].sort()], [feed.rows]);
   const rows = useMemo(() => (feed.rows || [])
@@ -53,10 +55,17 @@ export default function LivePage() {
         </View>
 
         <View style={styles.wrap}>
+          <Text style={styles.eyebrow}>GURGAON DISTRICT · MANDI TABLE</Text>
           <Text style={styles.h1}>Live prices</Text>
+          <View style={styles.titleRule} />
           <Text style={styles.sub}>
-            Mandi-wise prices from Data.gov.in (Agmarknet) for Gurgaon district. ₹/kg is Rs/quintal ÷ 100. Each row shows the date the mandi reported it.
+            Latest available mandi-wise prices stored in Supabase. Original source: Data.gov.in. Each row shows its actual reported date.
           </Text>
+          {feed.role && (
+            <Text style={styles.meta}>
+              Price type: {feed.role === 'owner' || feed.role === 'guest' ? 'Government wholesale' : feed.role === 'merchant' ? 'Merchant price' : 'Consumer price'}
+            </Text>
+          )}
           <Text style={styles.meta}>
             {[feed.fetchedAt && 'Checked ' + clock(new Date(feed.fetchedAt)), newest && 'Newest report ' + newest, feed.rows && rows.length + ' prices'].filter(Boolean).join(' · ')}
           </Text>
@@ -77,7 +86,7 @@ export default function LivePage() {
 
           {rows.length > 0 && (
             <View style={styles.card}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
                 <View style={{ minWidth: 640, flexGrow: 1 }}>
                   <View style={styles.tr}>
                     {HEADS.map((h, i) => (
@@ -85,10 +94,11 @@ export default function LivePage() {
                     ))}
                   </View>
                   {rows.map((r, i) => (
-                    <View key={i} style={[styles.tr, styles.trBody]}>
+                    <View key={i} style={[styles.tr, styles.trBody, i % 2 === 1 && { backgroundColor: colors.cream }]}>
                       <View style={{ flex: FLEX[0] }}>
                         <Text style={styles.name}>{r.commodity}</Text>
                         {!!r.variety && !/^(other|not specified|-)$/i.test(r.variety) && <Text style={styles.variety}>{r.variety}</Text>}
+                        {!!r.grade && <Text style={styles.variety}>Grade: {r.grade}</Text>}
                       </View>
                       <Text style={[styles.td, { flex: FLEX[1] }]}>{r.market}</Text>
                       <Text style={[styles.td, styles.num, { flex: FLEX[2] }]}>{amount(r.min)}</Text>
@@ -112,24 +122,26 @@ const styles = StyleSheet.create({
   bar: { backgroundColor: colors.forest800 },
   barInner: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
-  badge: { width: 64, height: 36, borderRadius: 10, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0 2px 8px rgba(0,0,0,0.25)' },
-  badgeImg: { width: 60, height: 20 },
+  badge: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 3, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', boxShadow: '0 2px 10px rgba(0,0,0,0.28)' },
+  badgeImg: { width: 34, height: 34 },
   brandText: { color: '#fff', fontSize: 19, fontWeight: '800', letterSpacing: -0.2, fontFamily: font.family },
-  back: { color: 'rgba(255,255,255,0.9)', fontSize: 13.5, fontWeight: '600', fontFamily: font.family },
-  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 28, paddingBottom: 40 },
-  h1: { fontSize: 30, fontWeight: '800', color: colors.forest800, letterSpacing: -0.5, fontFamily: font.family },
-  sub: { fontSize: 14, color: colors.muted, marginTop: 6, lineHeight: 20, maxWidth: 720, fontFamily: font.family },
+  back: { color: '#fff', fontSize: 13, fontWeight: '700', fontFamily: font.family, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' },
+  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 34, paddingBottom: 48 },
+  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, color: colors.green500, fontFamily: font.family },
+  titleRule: { width: 54, height: 4, borderRadius: 2, marginTop: 10, backgroundColor: colors.pink },
+  h1: { fontSize: 36, fontWeight: '800', color: colors.forest800, letterSpacing: -1, marginTop: 6, fontFamily: font.family },
+  sub: { fontSize: 14, color: colors.muted, marginTop: 14, lineHeight: 20, maxWidth: 720, fontFamily: font.family },
   meta: { fontSize: 12.5, color: colors.muted, marginTop: 8, fontFamily: font.family },
   filters: { marginTop: 16, marginBottom: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: colors.mintSoft, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 7 },
-  chipOn: { backgroundColor: colors.forest800 },
+  chip: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  chipOn: { backgroundColor: colors.forest800, borderColor: colors.forest800, boxShadow: '0 4px 10px rgba(12,76,0,0.25)' },
   chipTxt: { fontSize: 12.5, fontWeight: '700', color: colors.forest800, fontFamily: font.family },
   note: { fontSize: 14, color: colors.muted, paddingVertical: 20, fontFamily: font.family },
   error: { fontSize: 13.5, color: colors.pinkDeep, paddingVertical: 10, fontFamily: font.family },
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 6, boxShadow: shadow.card },
+  card: { backgroundColor: '#fff', borderRadius: 24, padding: 8, borderWidth: 1, borderColor: colors.line, boxShadow: shadow.card, overflow: 'hidden' },
   tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: colors.line, gap: 8 },
-  trBody: { borderBottomColor: '#F1ECD8' },
+  trBody: { borderBottomColor: '#F1ECD8', borderRadius: 10 },
   th: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: colors.muted, fontFamily: font.family },
   td: { fontSize: 13.5, color: colors.muted, fontFamily: font.family },
   num: { textAlign: 'right' },

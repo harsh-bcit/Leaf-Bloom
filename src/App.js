@@ -1,31 +1,48 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, StatusBar, StyleSheet } from 'react-native';
+import { ScrollView, View, Text, StatusBar, StyleSheet } from 'react-native';
 import { colors } from './theme';
 import { fetchPrices, makeItems } from './services/api';
 import Header from './components/common/Header';
 import Hero from './components/home/Hero';
+import OwnerPricing from './components/home/OwnerPricing';
+import OwnerSync from './components/home/OwnerSync';
+import RoleDashboard from './components/home/RoleDashboard';
 import Detail from './components/detail/Detail';
 import LiveBoard from './components/home/LiveBoard';
 import Footer from './components/common/Footer';
 import LivePage from './components/market/LivePage';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthModal from './components/auth/AuthModal';
 import { initWebTranslate, setWebLanguage, getSavedWebLanguage } from './utils/translate';
 
 export default function App() {
-  const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
   return (
     <AuthProvider>
-      {path === '/live' ? <LivePage /> : <Home />}
+      <AppContent />
     </AuthProvider>
   );
 }
 
-function Home() {
+function AppContent() {
+  const { user, role, loading, roleLoading, roleError, accessToken } = useAuth();
+  if (loading || roleLoading) return <Text>Loading account...</Text>;
+  if (user && (roleError || !role || !accessToken)) {
+    return <Text>Unable to verify account permissions.</Text>;
+  }
+  const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
+  const accountKey = `${user?.id || 'guest'}:${role || 'consumer'}`;
+  return path === '/live'
+    ? <LivePage key={accountKey} accessToken={accessToken} />
+    : <Home key={accountKey} accessToken={accessToken} />;
+}
+
+function Home({ accessToken }) {
+  const { user } = useAuth();
   const [lang, setLang] = useState(getSavedWebLanguage);
   const [selectedId, setSelectedId] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [feed, setFeed] = useState({ commodities: [], status: 'Loading Gurgaon prices…', hasError: false, dataSource: 'none' });
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
     initWebTranslate();
@@ -43,14 +60,17 @@ function Home() {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      fetchPrices('/api/gurgaon', signal).then(body => {
+      fetchPrices('/api/gurgaon', signal, accessToken).then(body => {
+        if (signal.aborted) return;
         const list = Array.isArray(body.commodities) ? body.commodities : [];
         setFeed({
+          role: body.role,
+          pricingSettings: body.pricingSettings ?? null,
           commodities: list,
           status: body.error ? 'Could not check for newer prices' : '',
           checkedAt: body.checkedAt,
           hasError: Boolean(body.error),
-          dataSource: !list.length ? 'none' : (body.dataSource || 'server'),
+          dataSource: body.dataSource || (list.length ? 'server' : 'none'),
         });
       }).catch(error => {
         if (!signal.aborted) {
@@ -63,7 +83,7 @@ function Home() {
     load();
     const timer = setInterval(load, 5 * 60 * 1000);
     return () => { clearInterval(timer); controller?.abort(); };
-  }, []);
+  }, [accessToken, refreshVersion]);
   const items = useMemo(() => makeItems(feed.commodities), [feed.commodities]);
   const scroller = useRef(null);
   const detailY = useRef(0);
@@ -88,6 +108,21 @@ function Home() {
         <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={home} onOpenAuth={() => setAuthOpen(true)} />
         <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
         <Hero items={items} lang={lang} onSelect={select} selectedId={selectedId} />
+        {(feed.role === 'merchant' || feed.role === 'consumer') && (
+          <RoleDashboard role={feed.role} user={user} items={items} lang={lang} onSelect={select} />
+        )}
+        {feed.role === 'owner' && feed.pricingSettings && (
+          <OwnerPricing
+            settings={feed.pricingSettings}
+            onSaved={() => setRefreshVersion(v => v + 1)}
+          />
+        )}
+        {feed.role === 'owner' && (
+          <OwnerSync
+            accessToken={accessToken}
+            onSynced={() => setRefreshVersion(v => v + 1)}
+          />
+        )}
         {item && (
           <View onLayout={(e) => (detailY.current = e.nativeEvent.layout.y)}>
             <Detail key={item.id} item={item} lang={lang} onClose={home} />

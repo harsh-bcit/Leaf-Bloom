@@ -5,12 +5,15 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["bom1"],
-  "rewrites": [{ "source": "/live", "destination": "/index.html" }],
+  "rewrites": [
+    {
+      "source": "/live",
+      "destination": "/index.html"
+    }
+  ],
   "functions": {
     "api/**/*.mjs": {
-      "maxDuration": 60,
-      "includeFiles": "{gurgaon-api.mjs,gurgaon-store.mjs,gurgaon-update.mjs,mandi-services.mjs,commodities.mjs,data/gurgaon-seed.json}"
+      "maxDuration": 180
     }
-  },
-  "crons": [{ "path": "/api/gurgaon/refresh", "schedule": "30 5 * * *" }]
+  }
 }

@@ -1,5 +1,5 @@
-,,,,All Type of Report (All Grades) for 01-Apr-2026 to 30-Nov-2026,,,,
-State/UT,District,Commodity Group,Commodity,Date,Arrival Quantity 01-04-2026 to 30-11-2026,Arrival Unit,Modal Price 01-04-2026 to 30-11-2026,Price Unit
+,,,,All Type of Report (All Grades) for 01-Apr-2026 to 01-Dec-2026,,,,
+State/UT,District,Commodity Group,Commodity,Date,Arrival Quantity 01-04-2026 to 01-12-2026,Arrival Unit,Modal Price 01-04-2026 to 01-12-2026,Price Unit
 Haryana,Gurgaon,Fruits,Karbuja(Musk Melon),01-04-2026,1.20,Metric Tonnes,2000.00,Rs./Quintal
 Haryana,Gurgaon,Fruits,Karbuja(Musk Melon),02-04-2026,2.30,Metric Tonnes,2000.00,Rs./Quintal
 Haryana,Gurgaon,Fruits,Water Melon,02-04-2026,2.90,Metric Tonnes,1500.00,Rs./Quintal
@@ -777,6 +777,11 @@ Haryana,Gurgaon,Fruits,Guava,30-11-2026,1.20,Metric Tonnes,2900.00,Rs./Quintal
 Haryana,Gurgaon,Fruits,Orange,30-11-2026,0.40,Metric Tonnes,4700.00,Rs./Quintal
 Haryana,Gurgaon,Fruits,Pineapple,30-11-2026,0.10,Metric Tonnes,5500.00,Rs./Quintal
 Haryana,Gurgaon,Fruits,Water Melon,30-11-2026,0.30,Metric Tonnes,1500.00,Rs./Quintal
+Haryana,Gurgaon,Fruits,Apple,01-12-2026,2.80,Metric Tonnes,7500.00,Rs./Quintal
+Haryana,Gurgaon,Fruits,Guava,01-12-2026,1.70,Metric Tonnes,3000.00,Rs./Quintal
+Haryana,Gurgaon,Fruits,Kinnow,01-12-2026,1.20,Metric Tonnes,2200.00,Rs./Quintal
+Haryana,Gurgaon,Fruits,Orange,01-12-2026,0.90,Metric Tonnes,4800.00,Rs./Quintal
+Haryana,Gurgaon,Fruits,Pomegranate,01-12-2026,0.30,Metric Tonnes,12500.00,Rs./Quintal
 
 Note:
 Weighted Average Price = ∑(arrival quantity * modal price) / ∑arrival quantity

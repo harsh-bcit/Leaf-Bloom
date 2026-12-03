@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { colors, font, shadow, MAX_W } from '../../theme';
 import { amount, clock, pct } from '../../utils/format';
+import Sparkline from '../common/Sparkline';
+import { LeafShape } from '../common/Icons';
 
 export const useCols = () => {
   const { width } = useWindowDimensions();
@@ -9,48 +11,59 @@ export const useCols = () => {
 };
 
 const CATEGORY_META = {
-  Vegetable: {
+  Vegetables: {
     titleEn: 'Fresh Vegetables',
     titleHi: 'ताज़ी सब्ज़ियाँ',
-    sub: 'Daily mandi arrival · Farm-to-kitchen & retail crates',
+    sub: 'Daily mandi prices',
     accent: colors.green500,
     badgeBg: colors.mintSoft,
     badgeTxt: colors.green600,
   },
-  Leafy: {
-    titleEn: 'Leafy Greens & Herbs',
-    titleHi: 'हरी पत्तेदार सब्ज़ियाँ',
-    sub: 'Morning harvest bunches · High-turnover perishables',
-    accent: colors.lime,
-    badgeBg: colors.mintSoft,
-    badgeTxt: colors.forest800,
-  },
-  Fruit: {
+  Fruits: {
     titleEn: 'Seasonal Fruits',
     titleHi: 'मौसमी फल',
-    sub: 'Direct orchard boxes & per-kg retail supply',
+    sub: 'Daily mandi prices',
     accent: colors.pink,
     badgeBg: colors.pinkSoft,
     badgeTxt: colors.pinkDeep,
   },
+  Cereals: {
+    titleEn: 'Cereals & Grains',
+    titleHi: 'अनाज',
+    sub: 'Daily mandi prices',
+    accent: colors.orange,
+    badgeBg: colors.orangeSoft,
+    badgeTxt: colors.orangeDeep,
+  },
 };
-
-function PriceCard({ item, lang, onPress, active, unitMode }) {
+function PriceCard({ item, lang, onPress, active, unitMode, compact }) {
   const primary = lang === 'hi' ? item.hi : item.en;
   const secondary = lang === 'hi' ? item.en : item.hi;
-  const meta = CATEGORY_META[item.category] || CATEGORY_META.Vegetable;
+  const meta = CATEGORY_META[item.category] || {
+    accent: colors.muted,
+    badgeBg: colors.cream,
+    badgeTxt: colors.muted,
+  };
   const hasChg = Number.isFinite(item.changePct) && item.changePct !== 0;
   const up = (item.changePct ?? 0) >= 0;
+  const trendColor = colors.green500;
 
   const isQuintal = unitMode === 'qtl';
-  const displayPrice = isQuintal ? item.price * 100 : item.price;
   const displayUnit = isQuintal ? '/qtl' : '/kg';
+  const isOwner = Number.isFinite(item.latest?.governmentPrice);
+  const formatPrice = value => isQuintal
+    ? `₹${Math.round(value * 100).toLocaleString('en-IN')}`
+    : amount(value, item.symbol);
+  const trend = useMemo(() => item.series.slice(-30).map(r => r.modal), [item.series]);
 
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${primary} price chart`}
       style={({ hovered, pressed }) => [styles.card, (hovered || pressed) && styles.cardHover, active && styles.cardActive]}
     >
+      <View style={[styles.accentBar, { backgroundColor: meta.accent }]} />
       <View>
         <View style={styles.top}>
           <View style={{ flex: 1, minWidth: 0, paddingRight: 6 }}>
@@ -63,12 +76,46 @@ function PriceCard({ item, lang, onPress, active, unitMode }) {
         </View>
 
         <View style={styles.priceBox}>
-          <View style={styles.priceRow}>
-            <Text style={styles.price}>
-              {isQuintal ? `₹${Math.round(displayPrice).toLocaleString('en-IN')}` : amount(displayPrice, item.symbol)}
-            </Text>
-            <Text style={styles.unit}>{displayUnit}</Text>
+          {isOwner ? [
+            ['Government Price', item.latest.governmentPrice],
+            ['Merchant Price', item.latest.merchantPrice],
+            ['Consumer Price', item.latest.consumerPrice],
+          ].map(([label, value]) => (
+            <View key={label} style={styles.ownerPriceRow}>
+              <Text style={styles.ownerPriceLabel}>{label}</Text>
+              <Text style={styles.ownerPriceValue}>
+                {formatPrice(value)}<Text style={styles.unit}>{displayUnit}</Text>
+              </Text>
+            </View>
+          )) : (
+            <View style={styles.priceRow}>
+              <Text style={styles.price}>{formatPrice(item.price)}</Text>
+              <Text style={styles.unit}>{displayUnit}</Text>
+            </View>
+          )}
+        </View>
+
+        {trend.length > 1 && (
+          <View style={styles.spark}>
+            <Sparkline values={trend} color={trendColor} />
           </View>
+        )}
+
+        <View style={styles.priceInfo}>
+          <View style={styles.infoRow}>
+            <View style={[styles.infoDot, { backgroundColor: meta.accent }]} />
+            <Text style={styles.infoMarket} numberOfLines={1}>{item.market}</Text>
+          </View>
+          <Text style={styles.priceInfoText}>Price date: {item.latest.date}</Text>
+          {(!!item.variety || !!item.grade) && (
+            <View style={styles.tagRow}>
+              {!!item.variety && <View style={styles.tag}><Text style={styles.tagTxt}>Variety: {item.variety}</Text></View>}
+              {!!item.grade && <View style={styles.tag}><Text style={styles.tagTxt}>Grade: {item.grade}</Text></View>}
+            </View>
+          )}
+          <Text style={styles.priceInfoText}>
+            Source: {item.source === 'data.gov.in' ? 'Data.gov.in' : 'Agmarknet report'}
+          </Text>
         </View>
       </View>
 
@@ -80,9 +127,12 @@ function PriceCard({ item, lang, onPress, active, unitMode }) {
             </Text>
           </View>
         ) : (
-          <Text style={styles.steady}>Stable rate</Text>
+          <Text style={styles.steady}>{item.changePct == null ? 'No previous report' : 'Stable rate'}</Text>
         )}
-        <Text style={styles.trendLink}>View Chart →</Text>
+        <View style={styles.trendWrap}>
+          {!compact && <Text style={styles.trendLink}>View Chart</Text>}
+          <View style={styles.trendArrow}><Text style={styles.trendArrowTxt}>→</Text></View>
+        </View>
       </View>
     </Pressable>
   );
@@ -95,15 +145,12 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
   const [sortBy, setSortBy] = useState('az');
   const gap = 14;
 
+  const categories = useMemo(() => [...new Set(items.map(item => item.category))], [items]);
+
   const sections = useMemo(() => {
-    const order = ['Vegetable', 'Leafy', 'Fruit'];
     const activeKeys = filter === 'All'
-      ? order
-      : filter === 'Fruits'
-      ? ['Fruit']
-      : filter === 'Leafy'
-      ? ['Leafy']
-      : ['Vegetable'];
+      ? categories
+      : categories.filter(cat => cat === filter);
 
     const sorter = (a, b) => {
       if (sortBy === 'gainers') return (b.changePct ?? 0) - (a.changePct ?? 0);
@@ -114,34 +161,62 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
     return activeKeys
       .map((catKey) => ({
         key: catKey,
-        meta: CATEGORY_META[catKey],
-        list: items.filter((i) => (i.category || 'Vegetable') === catKey).sort(sorter),
+        meta: CATEGORY_META[catKey] || {
+          titleEn: catKey,
+          titleHi: catKey,
+          sub: 'Daily mandi prices',
+          accent: colors.muted,
+          badgeBg: colors.cream,
+          badgeTxt: colors.muted,
+        },
+        list: items.filter(item => item.category === catKey).sort(sorter),
       }))
       .filter((sec) => sec.list.length > 0);
-  }, [items, filter, sortBy]);
+  }, [items, filter, sortBy, categories]);
 
   const counts = useMemo(() => ({
     All: items.length,
-    Vegetables: items.filter((i) => i.category === 'Vegetable').length,
-    Leafy: items.filter((i) => i.category === 'Leafy').length,
-    Fruits: items.filter((i) => i.category === 'Fruit').length,
-  }), [items]);
+    ...Object.fromEntries(categories.map(cat => [cat, items.filter(item => item.category === cat).length])),
+  }), [items, categories]);
 
   return (
     <View style={styles.wrap}>
       <View style={styles.headRow}>
-        <View>
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <View style={styles.eyebrowRow}>
+            <LeafShape size={16} color={colors.green500} opacity={0.9} />
+            <Text style={styles.eyebrow}>GURGAON DISTRICT · WHOLESALE</Text>
+          </View>
           <Text style={styles.h2}>Live Mandi Board</Text>
-          <Text style={styles.updated}>
+          <View style={styles.titleRule} />
+        </View>
+        <View style={styles.updatedPill}>
+          <View style={styles.updatedDot} />
+          <Text style={styles.updated} numberOfLines={2}>
             {[
               feed.checkedAt && 'Updated ' + clock(new Date(feed.checkedAt)),
-              feed.status || 'Gurgaon District Wholesale Modal Prices',
+              feed.status || 'Latest reported Gurgaon mandi prices',
             ].filter(Boolean).join(' · ')}
           </Text>
         </View>
+      </View>
+
+      <View style={styles.toolbar}>
+        <View style={styles.filterRow}>
+          {['All', ...categories].map((tab) => {
+            const on = filter === tab;
+            return (
+              <Pressable key={tab} onPress={() => setFilter(tab)} accessibilityState={{ selected: on }} style={[styles.filterBtn, on && styles.filterBtnOn]}>
+                <Text style={[styles.filterTxt, on && styles.filterTxtOn]}>{tab}</Text>
+                <View style={[styles.filterCount, on && styles.filterCountOn]}>
+                  <Text style={[styles.filterCountTxt, on && { color: colors.forest800 }]}>{counts[tab]}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <View style={styles.controlsGroup}>
-          {/* Unit Switcher */}
           <View style={styles.segmented}>
             {[
               ['kg', '₹ / kg'],
@@ -156,7 +231,6 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
             })}
           </View>
 
-          {/* Sort Switcher */}
           <View style={styles.segmented}>
             {[
               ['az', 'A–Z'],
@@ -174,36 +248,26 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
         </View>
       </View>
 
-      <View style={styles.toolbarRow}>
-        <View style={styles.filterRow}>
-          {['All', 'Vegetables', 'Leafy', 'Fruits'].map((tab) => {
-            const on = filter === tab;
-            return (
-              <Pressable key={tab} onPress={() => setFilter(tab)} style={[styles.filterBtn, on && styles.filterBtnOn]}>
-                <Text style={[styles.filterTxt, on && styles.filterTxtOn]}>
-                  {tab} ({counts[tab]})
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
       {sections.map((sec) => (
         <View key={sec.key} style={styles.sectionBlock}>
           <View style={styles.secHead}>
             <View style={styles.secTitleRow}>
-              <View style={[styles.secDot, { backgroundColor: sec.meta.accent }]} />
-              <Text style={styles.secTitle}>
-                {lang === 'hi' ? sec.meta.titleHi : sec.meta.titleEn}
-              </Text>
-              <View style={[styles.secCountPill, { backgroundColor: sec.meta.badgeBg }]}>
-                <Text style={[styles.secCountTxt, { color: sec.meta.badgeTxt }]}>
-                  {sec.list.length} items
+              <View style={[styles.secIcon, { backgroundColor: sec.meta.badgeBg }]}>
+                <View style={[styles.secDot, { backgroundColor: sec.meta.accent }]} />
+              </View>
+              <View>
+                <Text style={styles.secTitle}>
+                  {lang === 'hi' ? sec.meta.titleHi : sec.meta.titleEn}
                 </Text>
+                <Text style={styles.secSub}>{sec.meta.sub}</Text>
               </View>
             </View>
-            <Text style={styles.secSub}>{sec.meta.sub}</Text>
+            <View style={[styles.secCountPill, { backgroundColor: sec.meta.badgeBg }]}>
+              <Text style={[styles.secCountTxt, { color: sec.meta.badgeTxt }]}>
+                {sec.list.length} items
+              </Text>
+            </View>
+            <View style={[styles.secRuleAccent, { backgroundColor: sec.meta.accent }]} />
           </View>
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
@@ -214,6 +278,7 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
                   lang={lang}
                   active={it.id === selectedId}
                   unitMode={unitMode}
+                  compact={cols === 2}
                   onPress={() => onSelect(it.id)}
                 />
               </View>
@@ -226,42 +291,49 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 8, paddingBottom: 20, paddingTop: 18, overflow: 'hidden' },
+  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 24, paddingTop: 34, overflow: 'hidden' },
   headRow: {
-    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap',
-    paddingHorizontal: 2, marginBottom: 10, gap: 6, maxWidth: '100%',
+    flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
+    paddingHorizontal: 4, marginBottom: 18, gap: 12, maxWidth: '100%',
   },
-  h2: { fontSize: 21, fontWeight: '800', color: colors.forest800, letterSpacing: -0.4, fontFamily: font.family },
-  updated: { fontSize: 11.5, color: colors.muted, marginTop: 2, fontFamily: font.family, flexShrink: 1, maxWidth: '100%' },
-  controlsGroup: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, maxWidth: '100%', flexShrink: 1,
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, color: colors.green500, fontFamily: font.family },
+  h2: { fontSize: 32, fontWeight: '800', color: colors.forest800, letterSpacing: -0.9, marginTop: 6, fontFamily: font.family },
+  titleRule: { width: 54, height: 4, borderRadius: 2, marginTop: 10, backgroundColor: colors.pink },
+  updatedPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', flexShrink: 1,
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 999,
+    paddingHorizontal: 14, paddingVertical: 8, boxShadow: shadow.card,
   },
+  updatedDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime, boxShadow: '0 0 0 3px rgba(141,184,30,0.25)' },
+  updated: { fontSize: 12, color: colors.muted, fontWeight: '600', fontFamily: font.family, flexShrink: 1 },
+
+  toolbar: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line,
+    paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12, boxShadow: shadow.card, maxWidth: '100%',
+  },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1, maxWidth: '100%' },
+  filterBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 14, paddingRight: 6, paddingVertical: 6,
+    borderRadius: 999, backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line,
+  },
+  filterBtnOn: { backgroundColor: colors.forest800, borderColor: colors.forest800, boxShadow: '0 4px 10px rgba(12,76,0,0.25)' },
+  filterTxt: { fontSize: 13, fontWeight: '700', color: colors.forest800, fontFamily: font.family },
+  filterTxtOn: { color: '#fff' },
+  filterCount: { minWidth: 24, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mint },
+  filterCountOn: { backgroundColor: colors.mintOnDark },
+  filterCountTxt: { fontSize: 11.5, fontWeight: '800', color: colors.green600, fontFamily: font.family },
+
+  controlsGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, maxWidth: '100%', flexShrink: 1 },
   segmented: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, padding: 3, borderRadius: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 2, padding: 3, borderRadius: 12,
     backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line, maxWidth: '100%',
   },
-  segBtn: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7 },
-  segBtnOn: { backgroundColor: colors.forest800 },
-  segTxt: { fontSize: 11.5, fontWeight: '700', color: colors.muted, fontFamily: font.family },
+  segBtn: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 9 },
+  segBtnOn: { backgroundColor: colors.forest800, boxShadow: '0 2px 6px rgba(12,76,0,0.25)' },
+  segTxt: { fontSize: 12, fontWeight: '700', color: colors.muted, fontFamily: font.family },
   segTxtOn: { color: '#fff' },
-
-  toolbarRow: {
-    width: '100%', maxWidth: '100%', marginBottom: 14, paddingHorizontal: 2,
-  },
-
-  filterRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', width: '100%', maxWidth: '100%', gap: 6,
-  },
-  filterBtn: {
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
-    backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line,
-  },
-  filterBtnOn: {
-    backgroundColor: colors.forest800, borderColor: colors.forest800,
-    boxShadow: '0 2px 6px rgba(12,76,0,0.2)',
-  },
-  filterTxt: { fontSize: 12, fontWeight: '700', color: colors.forest800, fontFamily: font.family },
-  filterTxtOn: { color: '#fff' },
 
   successBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
@@ -270,46 +342,69 @@ const styles = StyleSheet.create({
   successTxt: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '700', fontFamily: font.family },
   dismissTxt: { color: colors.mintOnDark, fontSize: 12, fontWeight: '800', fontFamily: font.family },
 
-  sectionBlock: { marginTop: 14, marginBottom: 12 },
+  sectionBlock: { marginTop: 22, marginBottom: 10 },
   secHead: {
-    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap',
-    paddingHorizontal: 4, marginBottom: 10, paddingBottom: 8, borderBottomWidth: 1.5, borderBottomColor: colors.line, gap: 6,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+    paddingHorizontal: 4, marginBottom: 12, paddingBottom: 14, borderBottomWidth: 1.5, borderBottomColor: colors.line, gap: 8,
+    position: 'relative',
   },
-  secTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  secDot: { width: 10, height: 10, borderRadius: 5 },
-  secTitle: { fontSize: 19, fontWeight: '800', color: colors.ink, fontFamily: font.family },
-  secCountPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 },
-  secCountTxt: { fontSize: 11, fontWeight: '800', fontFamily: font.family },
-  secSub: { fontSize: 12, color: colors.muted, fontFamily: font.family },
+  secRuleAccent: { position: 'absolute', left: 4, bottom: -1.5, width: 64, height: 3, borderRadius: 2 },
+  secTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  secIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  secDot: { width: 14, height: 14, borderRadius: 7 },
+  secTitle: { fontSize: 21, fontWeight: '800', color: colors.ink, letterSpacing: -0.4, fontFamily: font.family },
+  secSub: { fontSize: 12, color: colors.muted, marginTop: 1, fontFamily: font.family },
+  secCountPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
+  secCountTxt: { fontSize: 11.5, fontWeight: '800', fontFamily: font.family },
 
   card: {
-    flex: 1, justifyContent: 'space-between', backgroundColor: colors.card, borderRadius: 18, padding: 16,
-    boxShadow: shadow.card, borderWidth: 1, borderColor: colors.line,
-    transitionDuration: '160ms', transitionProperty: 'transform, box-shadow',
+    flex: 1, justifyContent: 'space-between', backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 16,
+    boxShadow: shadow.card, borderWidth: 1, borderColor: colors.line, overflow: 'hidden',
+    transitionDuration: '200ms', transitionProperty: 'transform, box-shadow, border-color',
   },
-  cardHover: { transform: [{ translateY: -3 }], boxShadow: shadow.lift },
-  cardActive: { backgroundColor: colors.cream },
+  cardHover: { transform: [{ translateY: -4 }], boxShadow: shadow.lift, borderColor: 'rgba(58,130,18,0.35)' },
+  cardActive: { backgroundColor: colors.cream, borderColor: colors.green500 },
+  accentBar: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 },
-  name: { fontSize: 16, fontWeight: '800', color: colors.ink, fontFamily: font.family },
+  name: { fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.2, fontFamily: font.family },
   hi: { fontSize: 12.5, color: colors.muted, marginTop: 2, fontWeight: '500', fontFamily: font.family },
-  catBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  catBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   catTxt: { fontSize: 10.5, fontWeight: '800', fontFamily: font.family },
 
-  priceBox: { marginTop: 14 },
+  priceBox: { marginTop: 16 },
+  spark: { marginTop: 8 },
+  priceInfo: { marginTop: 12, gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.page },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  infoDot: { width: 6, height: 6, borderRadius: 3 },
+  infoMarket: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.ink, fontFamily: font.family },
+  priceInfoText: { fontSize: 11.5, color: colors.muted, fontFamily: font.family },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginVertical: 2 },
+  tag: { backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 },
+  tagTxt: { fontSize: 10.5, fontWeight: '600', color: colors.forest700, fontFamily: font.family },
+  ownerPriceRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    flexWrap: 'wrap', paddingVertical: 8, gap: 6,
+    borderBottomWidth: 1, borderBottomColor: colors.line,
+  },
+  ownerPriceLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  ownerPriceValue: { fontSize: 16, fontWeight: '800', color: colors.forest800 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline' },
   price: {
-    fontSize: 27, fontWeight: '800', color: colors.forest800, letterSpacing: -0.7,
+    fontSize: 32, fontWeight: '800', color: colors.forest800, letterSpacing: -1,
     fontFamily: font.family, fontVariant: ['tabular-nums'],
   },
-  unit: { fontSize: 12.5, color: colors.muted, marginLeft: 3, fontWeight: '600', fontFamily: font.family },
+  unit: { fontSize: 13, color: colors.muted, marginLeft: 4, fontWeight: '600', fontFamily: font.family },
   bulkSub: { fontSize: 11.5, color: colors.pinkDeep, fontWeight: '700', marginTop: 3, fontFamily: font.family },
 
   cardFoot: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.page,
+    marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.page,
   },
-  pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  chg: { fontSize: 11.5, fontWeight: '800', fontFamily: font.family, fontVariant: ['tabular-nums'] },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  chg: { fontSize: 12, fontWeight: '800', fontFamily: font.family, fontVariant: ['tabular-nums'] },
   steady: { fontSize: 11.5, color: colors.faint, fontWeight: '600', fontFamily: font.family },
-  trendLink: { fontSize: 12, fontWeight: '800', color: colors.forest800, fontFamily: font.family },
+  trendWrap: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  trendLink: { fontSize: 12.5, fontWeight: '800', color: colors.forest800, fontFamily: font.family },
+  trendArrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.forest800, alignItems: 'center', justifyContent: 'center' },
+  trendArrowTxt: { color: '#fff', fontSize: 12, fontWeight: '800', marginTop: -1 },
 });

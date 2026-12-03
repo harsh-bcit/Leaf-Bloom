@@ -44,6 +44,10 @@ export default function Hero({ items, lang, onSelect, selectedId }) {
       return;
     }
     setVoiceError('');
+    // Start fresh: clear the previous search so the "Listening…" placeholder is visible again.
+    clearTimeout(blurTimer.current);
+    setQ('');
+    setFocus(false);
     const recognition = new Recognition();
     recognitionRef.current = recognition;
     recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';

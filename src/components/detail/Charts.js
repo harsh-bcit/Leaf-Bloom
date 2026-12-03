@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path, Line, Text as SvgText, Rect, Circle, G } from 'react-native-svg';
+import Svg, { Path, Line, Text as SvgText, Rect, Circle, G, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { colors, font } from '../../theme';
 import { niceTicks, mmdd, isoDate, monYY } from '../../utils/format';
 
@@ -65,7 +65,14 @@ export function PriceChart({ data, symbol, unit, height = 240 }) {
           </G>
         ))}
         <Line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={PAD.t + ih} stroke={colors.line} />
-        <Path d={line} fill="none" stroke={colors.forest800} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <Defs>
+          <LinearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={colors.green500} stopOpacity="0.28" />
+            <Stop offset="1" stopColor={colors.green500} stopOpacity="0" />
+          </LinearGradient>
+        </Defs>
+        {data.length > 1 && <Path d={`${line} L${x(data.length - 1).toFixed(1)} ${PAD.t + ih} L${x(0).toFixed(1)} ${PAD.t + ih} Z`} fill="url(#areaFill)" />}
+        <Path d={line} fill="none" stroke={colors.forest800} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
         {showDots && data.map((d, i) => <Circle key={i} cx={x(i)} cy={y(d.modal)} r={2.8} fill={colors.forest800} />)}
         {xl.map((t, k) => (
           <SvgText key={k} x={tx(t)} y={height - 8} fontSize="10.5" fill={colors.muted} fontFamily={font.family}
@@ -116,7 +123,7 @@ export function MonthlyBars({ months, symbol, height = 230 }) {
           return (
             <G key={i}>
               <Rect
-                x={bx} y={y(m.avg)} width={bw} height={PAD.t + ih - y(m.avg)} rx="3"
+                x={bx} y={y(m.avg)} width={bw} height={PAD.t + ih - y(m.avg)} rx="6"
                 fill={last ? colors.orange : sel === i ? colors.green400 : colors.green600}
                 onPress={() => setSel(sel === i ? null : i)}
               />

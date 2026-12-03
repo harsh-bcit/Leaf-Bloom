@@ -55,9 +55,8 @@ function Ticker({ items, onSelect }) {
 
 export default function Header({ items, feed, lang, setLang, onSelect, onHome, onOpenAuth }) {
   const small = useWindowDimensions().width < 560;
-  const { user, signOut } = useAuth();
-  const role = user?.user_metadata?.role;
-  const source = !items.length || feed?.hasError ? 'none' : (feed?.dataSource || 'server');
+  const { user, role, signOut } = useAuth();
+  const source = feed?.hasError ? 'none' : (feed?.dataSource || (items.length ? 'server' : 'none'));
   const dotStyle = source === 'api'
     ? styles.liveDotApi
     : source === 'supabase' || source === 'server'

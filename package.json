@@ -4,11 +4,11 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "prestart": "node node_modules/expo/bin/cli export --platform web",
-    "start": "node server.js",
-    "web": "node node_modules/expo/bin/cli start --web",
-    "build": "node node_modules/expo/bin/cli export --platform web"
-  },
+  "start": "node node_modules/expo/bin/cli start --web",
+  "web": "node node_modules/expo/bin/cli start --web",
+  "build": "node node_modules/expo/bin/cli export --platform web",
+  "check": "node --check server/api.mjs && node --check server/store.mjs && node --check server/auth.mjs && node --check server/pricing.mjs && node --check server/utils.mjs"
+},
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
     "@supabase/supabase-js": "^2.120.0",
