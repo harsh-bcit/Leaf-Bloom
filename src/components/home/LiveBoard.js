@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { colors, font, shadow, MAX_W } from '../../theme';
-import { amount, clock, pct } from '../../utils/format';
+import { amount, clock, dayMon, pct } from '../../utils/format';
 import Sparkline from '../common/Sparkline';
 import { LeafShape } from '../common/Icons';
+
+function formatUpdated(date) {
+  return `Updated ${dayMon(date)} ${date.getFullYear()}, ${clock(date)}`;
+}
 
 export const useCols = () => {
   const { width } = useWindowDimensions();
@@ -106,7 +110,9 @@ function PriceCard({ item, lang, onPress, active, unitMode, compact }) {
             <View style={[styles.infoDot, { backgroundColor: meta.accent }]} />
             <Text style={styles.infoMarket} numberOfLines={1}>{item.market}</Text>
           </View>
-          <Text style={styles.priceInfoText}>Price date: {item.latest.date}</Text>
+          {isOwner && (
+            <Text style={styles.priceInfoText}>Price date: {item.latest.date}</Text>
+          )}
           {(!!item.variety || !!item.grade) && (
             <View style={styles.tagRow}>
               {!!item.variety && <View style={styles.tag}><Text style={styles.tagTxt}>Variety: {item.variety}</Text></View>}
@@ -194,7 +200,7 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
           <View style={styles.updatedDot} />
           <Text style={styles.updated} numberOfLines={2}>
             {[
-              feed.checkedAt && 'Updated ' + clock(new Date(feed.checkedAt)),
+              feed.checkedAt && formatUpdated(new Date(feed.checkedAt)),
               feed.status || 'Latest reported Gurgaon mandi prices',
             ].filter(Boolean).join(' · ')}
           </Text>

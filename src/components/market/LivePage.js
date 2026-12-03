@@ -59,7 +59,8 @@ export default function LivePage({ accessToken }) {
           <Text style={styles.h1}>Live prices</Text>
           <View style={styles.titleRule} />
           <Text style={styles.sub}>
-            Latest available mandi-wise prices stored in Supabase. Original source: Data.gov.in. Each row shows its actual reported date.
+            Latest available mandi-wise prices stored in Supabase. Original source: Data.gov.in.
+            {feed.role === 'owner' && ' Each row shows its actual reported date.'}
           </Text>
           {feed.role && (
             <Text style={styles.meta}>
@@ -67,7 +68,7 @@ export default function LivePage({ accessToken }) {
             </Text>
           )}
           <Text style={styles.meta}>
-            {[feed.fetchedAt && 'Checked ' + clock(new Date(feed.fetchedAt)), newest && 'Newest report ' + newest, feed.rows && rows.length + ' prices'].filter(Boolean).join(' · ')}
+            {[feed.fetchedAt && 'Checked ' + clock(new Date(feed.fetchedAt)), feed.role === 'owner' && newest && 'Newest report ' + newest, feed.rows && rows.length + ' prices'].filter(Boolean).join(' · ')}
           </Text>
 
           <View style={styles.filters}>
@@ -89,7 +90,7 @@ export default function LivePage({ accessToken }) {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
                 <View style={{ minWidth: 640, flexGrow: 1 }}>
                   <View style={styles.tr}>
-                    {HEADS.map((h, i) => (
+                    {HEADS.filter(h => h !== 'DATE' || feed.role === 'owner').map((h, i) => (
                       <Text key={h} style={[styles.th, { flex: FLEX[i] }, i >= 2 && i <= 4 && { textAlign: 'right' }]}>{h}</Text>
                     ))}
                   </View>
@@ -104,7 +105,9 @@ export default function LivePage({ accessToken }) {
                       <Text style={[styles.td, styles.num, { flex: FLEX[2] }]}>{amount(r.min)}</Text>
                       <Text style={[styles.td, styles.num, { flex: FLEX[3], fontWeight: '800', color: colors.green500 }]}>₹{r.modal.toFixed(2)}</Text>
                       <Text style={[styles.td, styles.num, { flex: FLEX[4] }]}>{amount(r.max)}</Text>
-                      <Text style={[styles.td, { flex: FLEX[5] }]}>{r.date}</Text>
+                      {feed.role === 'owner' && (
+                        <Text style={[styles.td, { flex: FLEX[5] }]}>{r.date}</Text>
+                      )}
                     </View>
                   ))}
                 </View>

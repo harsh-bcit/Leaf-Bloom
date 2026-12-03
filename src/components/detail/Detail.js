@@ -59,7 +59,9 @@ export default function Detail({ item: originalItem, lang, onClose }) {
       </View>
       <Text style={styles.big}>{amount(item.price, item.symbol)}</Text>
       <View style={styles.marketPill}><Text style={styles.marketPillTxt}>{item.market}</Text></View>
-      <Text style={styles.liveNote}>Price date: {item.latest.date}</Text>
+      {Number.isFinite(item.latest?.governmentPrice) && (
+        <Text style={styles.liveNote}>Price date: {item.latest.date}</Text>
+      )}
       <Text style={styles.liveNote}>{sourceNote}</Text>
     </View>
   );
