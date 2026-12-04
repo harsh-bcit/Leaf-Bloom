@@ -1,3 +1,4 @@
+import Skeleton, { Reveal } from '../common/Skeleton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
 import { colors, font, shadow, MAX_W } from '../../theme';
@@ -82,11 +83,11 @@ export default function LivePage({ accessToken }) {
           </View>
 
           {feed.error && <Text style={styles.error}>{feed.rows ? 'Could not refresh: ' + feed.error : feed.error}</Text>}
-          {!feed.rows && !feed.error && <Text style={styles.note}>Loading live prices…</Text>}
+          {!feed.rows && !feed.error && <Skeleton type="table" />}
           {feed.rows && !rows.length && !feed.error && <Text style={styles.note}>{feed.rows.length ? 'No prices to show for this selection.' : 'Data.gov.in has returned no Gurgaon prices for today.'}</Text>}
 
           {rows.length > 0 && (
-            <View style={styles.card}>
+            <Reveal><View style={styles.card}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
                 <View style={{ minWidth: 640, flexGrow: 1 }}>
                   <View style={styles.tr}>
@@ -112,7 +113,7 @@ export default function LivePage({ accessToken }) {
                   ))}
                 </View>
               </ScrollView>
-            </View>
+            </View></Reveal>
           )}
         </View>
       </ScrollView>

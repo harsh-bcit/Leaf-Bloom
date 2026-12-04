@@ -74,7 +74,28 @@ function MoverList({ title, sub, rows, tone, lang, onSelect }) {
   );
 }
 
-export default function RoleDashboard({ role, user, items, lang, onSelect }) {
+export function WelcomeCard({ badge, label, title, intro, name, children }) {
+  return (
+    <View style={styles.welcome}>
+      <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
+        <LeafShape size={220} style={{ position: 'absolute', right: -50, top: -60, transform: [{ rotate: '22deg' }] }} opacity={0.09} />
+        <BloomShape size={150} style={{ position: 'absolute', right: 20, bottom: -50 }} opacity={0.16} />
+      </View>
+      <View style={styles.welcomeTop}>
+        <View style={styles.roleRow}>
+        <View style={[styles.roleBadge, { backgroundColor: badge }]}><Text style={styles.roleBadgeTxt}>{label}</Text></View>
+        {!!name && <Text style={styles.hello} numberOfLines={1}>Welcome back, {name}</Text>}
+        </View>
+        {children}
+      </View>
+      <Text style={styles.welcomeTitle}>{title}</Text>
+      {!!intro && <Text style={styles.welcomeSub}>{intro}</Text>}
+    </View>
+  );
+}
+
+export default function RoleDashboard({ role, user, items, lang, onSelect, children }) {
   const cfg = ROLE[role];
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -116,21 +137,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
   const remove = (id) => setBasket(prev => prev.filter(b => b.id !== id));
   const setQty = (id, qty) => setBasket(prev => prev.map(b => (b.id === id ? { ...b, qty: qty.replace(/[^0-9.]/g, '') } : b)));
 
-  const welcome = (
-    <View style={styles.welcome}>
-      <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-        <LeafShape size={220} style={{ position: 'absolute', right: -50, top: -60, transform: [{ rotate: '22deg' }] }} opacity={0.09} />
-        <BloomShape size={150} style={{ position: 'absolute', right: 20, bottom: -50 }} opacity={0.16} />
-      </View>
-      <View style={styles.roleRow}>
-        <View style={[styles.roleBadge, { backgroundColor: cfg.badge }]}><Text style={styles.roleBadgeTxt}>{cfg.label}</Text></View>
-        {!!name && <Text style={styles.hello} numberOfLines={1}>Welcome back, {name}</Text>}
-      </View>
-      <Text style={styles.welcomeTitle}>{cfg.title}</Text>
-      <Text style={styles.welcomeSub}>{cfg.intro}</Text>
-    </View>
-  );
+  const welcome = <WelcomeCard {...cfg} name={name}>{children}</WelcomeCard>;
 
   if (role === 'owner') return <View style={styles.outer}>{welcome}</View>;
 
@@ -242,6 +249,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
 const styles = StyleSheet.create({
   outer: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 22 },
   welcome: { borderRadius: 24, padding: 24, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.28)', backgroundColor: colors.forest800 },
+  welcomeTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   roleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   roleBadgeTxt: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, fontFamily: font.family },

@@ -16,7 +16,7 @@ function Highlight({ text, q, style, hlStyle }) {
   );
 }
 
-export default function Hero({ items, lang, onSelect, selectedId }) {
+export default function Hero({ items, lang, onSelect, selectedId, children }) {
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -265,6 +265,7 @@ export default function Hero({ items, lang, onSelect, selectedId }) {
             </Pressable>
           )}
         </View>
+        {children}
       </View>
     </View>
   );

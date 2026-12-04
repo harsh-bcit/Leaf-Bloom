@@ -1,3 +1,4 @@
+import Skeleton, { Reveal } from '../common/Skeleton';
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -7,7 +8,6 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 
 import { supabase } from '../../lib/supabase';
@@ -413,10 +413,7 @@ export default function AdminDashboard() {
         </View>
 
         {loading ? (
-          <ActivityIndicator
-            size="large"
-            color="#65D6AC"
-          />
+          <Skeleton type="table" />
         ) : error ? (
           <Text style={styles.error}>
             {error}
@@ -426,7 +423,7 @@ export default function AdminDashboard() {
             {search ? 'No matching records.' : 'No records available.'}
           </Text>
         ) : (
-          <ScrollView horizontal>
+          <Reveal><ScrollView horizontal>
             <View>
 
               {/* Column headings */}
@@ -464,7 +461,7 @@ export default function AdminDashboard() {
               ))}
 
             </View>
-          </ScrollView>
+          </ScrollView></Reveal>
         )}
 
         {/* Pagination */}

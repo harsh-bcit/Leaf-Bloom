@@ -1,16 +1,23 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Skeleton, { Reveal } from '../common/Skeleton';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, TextInput, Pressable, ScrollView, StyleSheet,
-  ActivityIndicator, useWindowDimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { getStatesOfCountry } from 'country-state-city/lib/state';
 import { getAllStatesWithDistricts } from 'india-state-district';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, font, shadow, MAX_W } from '../../theme';
+import { colors, MAX_W } from '../../theme';
 import { fetchPrices, makeItems } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../common/Icons';
 
+import { styles } from './retailerStyles';
+import { ProductCard, ActionButton, Quantity, MAX_QTY, money, productIcon } from './ProductCard';
+import CatalogFilters from './CatalogFilters';
+import { RetailNav } from './RetailNavigation';
+import BillSummary from './BillSummary';
+import { WelcomeCard } from '../home/RoleDashboard';
 import ConsumerOrders from './ConsumerOrders';
 
 const logo = require('../../../assets/logo-full.png');
@@ -21,7 +28,7 @@ const ROUTES = {
   checkout: '/retailer/checkout',
   orders: '/retailer/orders',
 };
-const MAX_QTY = 100;
+
 
 // ---- Billing configuration (change these to match your business) ----
 // Fresh, unprocessed fruits, vegetables and unbranded cereals are GST-exempt (0%) in India.
@@ -76,23 +83,17 @@ function toPlaces(offices = []) {
 
 const gstRate = category => GST_BY_CATEGORY[category] ?? GST_BY_CATEGORY.default ?? 0;
 
-const money = n => `₹${Number(n).toFixed(2)}`;
 const cents = n => Math.round(Number(n) * 100);
 
-const productIcons = {
-  apple: '🍎', banana: '🍌', onion: '🧅', tomato: '🍅', potato: '🥔', carrot: '🥕',
-  mango: '🥭', orange: '🍊', grapes: '🍇', watermelon: '🍉', pineapple: '🍍',
-  lemon: '🍋', cucumber: '🥒', brinjal: '🍆', garlic: '🧄', broccoli: '🥦',
-  cabbage: '🥬', spinach: '🥬', capsicum: '🫑', 'green chili': '🌶️',
-  strawberry: '🍓', pear: '🍐', wheat: '🌾', rice: '🌾', papaya: '🧡', guava: '🍐',
-  pomegranate: '🍎', kinnow: '🍊', litchi: '🍒', plum: '🍑', cauliflower: '🥦',
-  'green peas': '🫛', ginger: '🫚', okra: '🥬', pumpkin: '🎃',
-};
-
-function productIcon(item) {
-  return productIcons[item.key] || (
-    item.category === 'Fruits' ? '🍐' : item.category === 'Cereals' ? '🌾' : '🥬'
-  );
+function firstAddressError(address) {
+  if (!address.name.trim()) return { field: 'name', message: 'Enter your full name.' };
+  if (!/^[6-9]\d{9}$/.test(address.phone.trim())) return { field: 'phone', message: 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9.' };
+  if (address.line1.trim().length < 3) return { field: 'line1', message: 'Enter at least 3 characters in address line 1.' };
+  if (!address.city.trim()) return { field: 'city', message: 'Enter your city or town.' };
+  if (!address.district.trim()) return { field: 'district', message: 'Enter your district.' };
+  if (!address.state.trim()) return { field: 'state', message: 'Enter your state or union territory.' };
+  if (!/^[1-9]\d{5}$/.test(address.pincode.trim())) return { field: 'pincode', message: 'Enter a 6-digit PIN code starting with 1–9.' };
+  return null;
 }
 
 function currentScreen() {
@@ -118,110 +119,9 @@ function restoreCart(key) {
 
 /* ---------- small pieces ---------- */
 
-function ActionButton({ title, onPress, secondary = false, disabled = false, large = false }) {
-  return (
-    <Pressable
-      disabled={disabled}
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ hovered, pressed }) => [
-        styles.action,
-        large && styles.actionLarge,
-        secondary && styles.actionSecondary,
-        hovered && !disabled && (secondary ? styles.actionSecondaryHover : styles.actionHover),
-        pressed && { opacity: 0.85 },
-        disabled && styles.disabled,
-      ]}
-    >
-      <Text style={[styles.actionText, secondary && { color: colors.forest800 }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
-function Quantity({ quantity, onChange, compact }) {
-  if (!quantity) {
-    return <ActionButton title="ADD  +" secondary onPress={() => onChange(1)} />;
-  }
-  return (
-    <View style={[styles.quantity, compact && { alignSelf: 'flex-end', minWidth: 132 }]}>
-      <Pressable accessibilityLabel="Decrease quantity" style={styles.qtyButton} onPress={() => onChange(quantity - 1)}>
-        <Text style={styles.qtyText}>−</Text>
-      </Pressable>
-      <Text style={styles.qtyValue}>{quantity} kg</Text>
-      <Pressable
-        accessibilityLabel="Increase quantity"
-        style={[styles.qtyButton, quantity >= MAX_QTY && styles.disabled]}
-        disabled={quantity >= MAX_QTY}
-        onPress={() => onChange(quantity + 1)}
-      >
-        <Text style={styles.qtyText}>+</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function Trend({ pct }) {
-  if (!Number.isFinite(pct) || Math.abs(pct) < 0.005) return null;
-  const up = pct > 0;
-  return (
-    <View style={[styles.trend, { backgroundColor: up ? colors.pinkSoft : colors.mint }]}>
-      <Text style={[styles.trendText, { color: up ? colors.pinkDeep : colors.green600 }]}>
-        {up ? '▲' : '▼'} {Math.abs(pct).toFixed(1)}%
-      </Text>
-    </View>
-  );
-}
-
-function ProductCard({ item, quantity, onChange, listView, width }) {
-  return (
-    <View style={[
-      styles.product,
-      { width: listView ? '100%' : width },
-      listView && styles.listProduct,
-      quantity > 0 && styles.productInCart,
-    ]}>
-      <LinearGradient
-        colors={[colors.mint, colors.mintSoft, colors.cream]}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={[styles.productImage, listView && styles.listImage]}
-      >
-        <Text style={[styles.productEmoji, listView && { fontSize: 44 }]}>{productIcon(item)}</Text>
-        <View style={styles.trendSlot}><Trend pct={item.changePct} /></View>
-        {item.isToday && (
-          <View style={styles.todayBadge}>
-            <View style={styles.todayDot} />
-            <Text style={styles.todayText}>TODAY</Text>
-          </View>
-        )}
-      </LinearGradient>
-
-      <View style={styles.productInfo}>
-        <Text style={styles.categoryLabel}>{item.category.toUpperCase()}</Text>
-        <Text style={styles.productName} numberOfLines={2}>{item.en}</Text>
-        {item.hi !== item.en && <Text style={styles.muted}>{item.hi}</Text>}
-        <Text style={styles.marketTag} numberOfLines={1}>📍 {item.market}</Text>
-        {(item.variety || item.grade) ? (
-          <Text style={styles.muted} numberOfLines={1}>
-            {[item.variety, item.grade && `Grade ${item.grade}`].filter(Boolean).join(' · ')}
-          </Text>
-        ) : null}
-
-        <View style={styles.productBottom}>
-          <View style={styles.priceRow}>
-            <Text style={styles.productPrice}>{money(item.price)}</Text>
-            <Text style={styles.perKg}>/ kg</Text>
-          </View>
-
-          <Quantity quantity={quantity} onChange={onChange} />
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function Steps({ screen }) {
   const order = ['cart', 'checkout', 'review'];
-  const at = screen === 'cart' ? 0 : 1;
+  const at = order.indexOf(screen);
   const labels = ['Cart', 'Delivery', 'Review'];
   return (
     <View style={styles.steps}>
@@ -257,65 +157,6 @@ function Suggestions({ list, onPick, labelOf }) {
   );
 }
 
-function BillSummary({ bill, totalQty }) {
-  const toFree = FREE_DELIVERY_ABOVE - bill.items;
-  return (
-    <View style={styles.panel}>
-      <Text style={styles.sectionTitle}>Bill Summary</Text>
-
-      <View style={styles.between}>
-        <Text style={styles.muted}>Items total ({totalQty} kg)</Text>
-        <Text style={styles.strong}>{money(bill.items)}</Text>
-      </View>
-
-      {bill.gst > 0 ? (
-        <>
-          <View style={styles.between}>
-            <Text style={styles.muted}>CGST</Text>
-            <Text style={styles.strong}>{money(bill.gst / 2)}</Text>
-          </View>
-          <View style={styles.between}>
-            <Text style={styles.muted}>SGST</Text>
-            <Text style={styles.strong}>{money(bill.gst / 2)}</Text>
-          </View>
-        </>
-      ) : (
-        <View style={styles.between}>
-          <Text style={styles.muted}>GST (fresh produce – exempt)</Text>
-          <Text style={styles.strong}>{money(0)}</Text>
-        </View>
-      )}
-
-      <View style={styles.between}>
-        <Text style={styles.muted}>Delivery charges</Text>
-        {bill.delivery === 0
-          ? <Text style={[styles.strong, { color: colors.green600 }]}>FREE</Text>
-          : <Text style={styles.strong}>{money(bill.delivery)}</Text>}
-      </View>
-
-      <View style={styles.between}>
-        <Text style={styles.muted}>Packaging &amp; handling</Text>
-        <Text style={styles.strong}>{money(bill.packing)}</Text>
-      </View>
-
-      {bill.delivery > 0 && (
-        <View style={styles.nudge}>
-          <Text style={styles.nudgeText}>
-            Add {money(toFree)} more to get FREE delivery
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.divider} />
-      <View style={styles.between}>
-        <Text style={styles.totalLabel}>Grand Total</Text>
-        <Text style={styles.productPrice}>{money(bill.total)}</Text>
-      </View>
-      <Text style={styles.muted}>Inclusive of all taxes · Pay on delivery</Text>
-    </View>
-  );
-}
-
 /* ---------- screen ---------- */
 
 export default function Retailer() {
@@ -329,9 +170,12 @@ export default function Retailer() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [refreshStatus, setRefreshStatus] = useState('');
+  const manualRefresh = useRef(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [market, setMarket] = useState('All');
+  const [limit, setLimit] = useState(12);
   const [layout, setLayout] = useState('grid');
   const [cart, setCart] = useState(() => restoreCart(storageKey));
   const [address, setAddress] = useState({
@@ -356,6 +200,8 @@ export default function Retailer() {
   const [places, setPlaces] = useState([]);
   const [pinStatus, setPinStatus] = useState('');
   const skipLookup = useRef('');
+  const addressInputs = useRef({});
+  const [invalidField, setInvalidField] = useState(null);
   const [formError, setFormError] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -379,7 +225,7 @@ export default function Retailer() {
   }, []);
 
   function navigate(next) {
-    if (!ROUTES[next]) return;
+    if (!ROUTES[next] || submittingRef.current && next !== 'shop') return;
     setScreen(next);
     if (typeof window !== 'undefined') {
       if (window.location.pathname !== ROUTES[next]) window.history.pushState({}, '', ROUTES[next]);
@@ -390,25 +236,30 @@ export default function Retailer() {
   // Consumer prices from the existing mandi API.
   useEffect(() => {
     let controller;
+    let initial = true;
     async function load() {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      setLoading(true);
+      if (initial) setLoading(true);
       setError('');
       try {
         const result = await fetchPrices('/api/gurgaon', signal, accessToken);
         if (signal.aborted) return;
         if (result.role !== 'consumer') throw new Error('Consumer account verification failed.');
         setItems(makeItems(result.commodities || []));
+        if (manualRefresh.current) setRefreshStatus('Prices refreshed.');
       } catch (err) {
-        if (!signal.aborted) setError(err.message || 'Unable to load products.');
+        if (!signal.aborted) {
+          setRefreshStatus('');
+          setError(err.message || 'Unable to load products.');
+        }
       } finally {
-        if (!signal.aborted) setLoading(false);
+        if (!signal.aborted) { manualRefresh.current = false; initial = false; setLoading(false); }
       }
     }
     load();
-    const timer = setInterval(load, 5 * 60 * 1000);
+    const timer = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) load(); }, 5 * 60 * 1000);
     return () => { clearInterval(timer); controller?.abort(); };
   }, [accessToken, revision]);
 
@@ -431,13 +282,14 @@ export default function Retailer() {
     });
   }, [items, search, category, market]);
 
+  useEffect(() => setLimit(12), [search, category, market]);
+
   const productMap = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const cartLines = useMemo(
     () => Object.entries(cart).map(([id, qty]) => ({ id, qty, item: productMap.get(id) })),
     [cart, productMap]
   );
   const unavailable = cartLines.some(l => !l.item);
-  const subtotal = cartLines.reduce((s, l) => s + (l.item ? cents(l.item.price) * l.qty : 0), 0) / 100;
   const bill = useMemo(() => {
     let itemsC = 0, gstC = 0;
     for (const l of cartLines) {
@@ -458,7 +310,7 @@ export default function Retailer() {
   const totalQty = cartLines.reduce((s, l) => s + l.qty, 0);
   const canCheckout = cartLines.length > 0 && !unavailable && !loading && !error;
 
-  function changeQty(id, qty) {
+  const changeQty = useCallback((id, qty) => {
     if (submittingRef.current) return;
     setReviewed(false);
     setCart(prev => {
@@ -466,7 +318,7 @@ export default function Retailer() {
       if (qty <= 0) delete next[id]; else next[id] = Math.min(MAX_QTY, qty);
       return next;
     });
-  }
+  }, []);
 
   function reorderItems(previousItems) {
     if (submittingRef.current) {
@@ -612,7 +464,7 @@ export default function Retailer() {
   useEffect(() => {
     const q = lookupText.trim();
     setPlaces([]);
-    if (q.length < 3) { setPlaces([]); return; }
+    if (screen !== 'checkout' || reviewed || q.length < 3) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       fetch(`${PIN_API}/postoffice/${encodeURIComponent(q)}`, { signal: controller.signal })
@@ -623,7 +475,7 @@ export default function Retailer() {
         .catch(() => {});
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [lookupText, activeField]);
+  }, [lookupText, activeField, screen, reviewed]);
 
   const stateMatches = useMemo(() => {
     const q = address.state.trim().toLowerCase();
@@ -760,16 +612,14 @@ export default function Retailer() {
   }
 
   function reviewCheckout() {
-    if (!canCheckout) { setFormError('Please refresh and verify your cart.'); return; }
-    if (
-      !address.name.trim() ||
-      !/^[6-9]\d{9}$/.test(address.phone.trim()) ||
-      address.line1.trim().length < 3 ||
-      !address.city.trim() ||
-      !address.district.trim() ||
-      !address.state.trim() ||
-      !/^[1-9]\d{5}$/.test(address.pincode.trim())
-    ) { setFormError('Please enter valid delivery details.'); return; }
+    if (!canCheckout) { setInvalidField(null); setFormError('Please refresh and verify your cart.'); return; }
+    const invalid = firstAddressError(address);
+    if (invalid) {
+      setInvalidField(invalid.field);
+      setFormError(invalid.message);
+      addressInputs.current[invalid.field]?.focus();
+      return;
+    }
     reviewQuote.current = {
       address: { ...address },
 
@@ -794,7 +644,7 @@ export default function Retailer() {
 
   const [gridW, setGridW] = useState(0);
   const avail = gridW || Math.min(width, MAX_W) - 32;
-  const columns = avail >= 900 ? 4 : avail >= 600 ? 3 : 2;
+  const columns = avail >= 1000 ? 5 : avail >= 800 ? 4 : avail >= 600 ? 3 : avail >= 308 ? 2 : 1;
   const productWidth = Math.floor((avail - (columns - 1) * 12) / columns);
   const firstName = (user.user_metadata?.full_name || user.email || '').split(/[ @]/)[0];
 
@@ -816,24 +666,6 @@ export default function Retailer() {
           </Pressable>
 
           <View style={styles.headerActions}>
-            <Pressable
-              style={styles.headerCart}
-              onPress={() => navigate('orders')}
-              accessibilityRole="button"
-            >
-              <Text style={styles.white}>
-                {small ? 'Orders' : 'My Orders'}
-              </Text>
-            </Pressable>
-            <Pressable style={styles.headerCart} onPress={() => navigate('cart')} accessibilityRole="button">
-              <Text style={styles.cartIcon}>🛒</Text>
-              {!small && <Text style={styles.white}>Cart</Text>}
-              {cartLines.length > 0 && (
-                <View style={styles.cartCount}>
-                  <Text style={styles.cartCountText}>{cartLines.length}</Text>
-                </View>
-              )}
-            </Pressable>
             <Pressable style={styles.logoutBtn} onPress={logout} accessibilityRole="button">
               <UserIcon size={15} color="#fff" />
               <Text style={styles.logoutText}>{small ? 'Logout' : `${firstName} · Logout`}</Text>
@@ -845,7 +677,7 @@ export default function Retailer() {
       <ScrollView
         key={screen}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 130 }}
+        contentContainerStyle={{ paddingBottom: totalQty && (screen === 'cart' || screen === 'shop') ? 100 : 28 }}
       >
         {screen === 'shop' && (
           <View style={styles.hero}>
@@ -860,43 +692,48 @@ export default function Retailer() {
             </View>
 
             <View style={styles.heroInner}>
-              <View style={styles.eyebrow}>
-                <View style={styles.eyebrowDot} />
-                <Text style={styles.eyebrowText}>GURGAON · LIVE MANDI PRICES</Text>
-              </View>
-              <Text style={[styles.heroTitle, small && { fontSize: 30 }]}>
-                Freshness in every basket.
-              </Text>
-              <Text style={styles.heroNote}>
-                Hand-picked fruits and vegetables at honest mandi-linked prices{firstName ? `, ${firstName}` : ''}.
-              </Text>
 
-              <View style={styles.searchBox}>
-                <SearchIcon size={20} />
-                <TextInput
-                  value={search}
-                  onChangeText={setSearch}
-                  placeholder="Search apple, tomato, सेब, टमाटर…"
-                  placeholderTextColor={colors.faint}
-                  style={styles.searchInput}
-                />
-                {search ? (
-                  <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
-                    <CloseIcon size={18} />
-                  </Pressable>
-                ) : null}
-              </View>
+                  <View style={styles.eyebrow}>
+                    <View style={styles.eyebrowDot} />
+                    <Text style={styles.eyebrowText}>GURGAON · LIVE MANDI PRICES</Text>
+                  </View>
+                  <Text style={[styles.heroTitle, small && { fontSize: 30 }]}>
+                    Freshness in every basket.
+                  </Text>
 
-              <View style={styles.trustRow}>
-                {['✓ Mandi-linked prices', '✓ Cash on delivery', '✓ Updated every 5 min'].map(t => (
-                  <View key={t} style={styles.trustChip}><Text style={styles.trustText}>{t}</Text></View>
-                ))}
-              </View>
+
+                  <View style={[styles.searchBox, { marginVertical: 14 }]}>
+                    <SearchIcon size={20} />
+                    <TextInput
+                      accessibilityLabel="Search by product, mandi or variety"
+                      value={search}
+                      onChangeText={setSearch}
+                      placeholder="Search apple, tomato, सेब, टमाटर…"
+                      placeholderTextColor={colors.faint}
+                      style={styles.searchInput}
+                    />
+                    {search ? (
+                      <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
+                        <CloseIcon size={18} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  <View style={styles.trustRow}>
+                    {['✓ Mandi-linked prices', '✓ Cash on delivery', '✓ Updated every 5 min'].map(label => (
+                      <View key={label} style={styles.trustChip}>
+                        <Text style={styles.trustText}>{label}</Text>
+                      </View>
+                    ))}
+                  </View>
+
             </View>
           </View>
-        )}
 
+        )}
         <View style={styles.container}>
+          <WelcomeCard badge={colors.green600} label="RETAILER" name={firstName} title="Retailer dashboard">
+            <RetailNav screen={screen} count={cartLines.length} navigate={navigate} canCheckout={canCheckout} />
+          </WelcomeCard>
           {screen === 'orders' && (
             <ConsumerOrders
               key={user.id}
@@ -943,39 +780,24 @@ export default function Retailer() {
           )}
           {screen === 'shop' && (
             <>
-              <View>
-                <Text style={styles.filterHeading}>CATEGORY</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-                  {categories.map(name => (
-                    <Pressable key={name} onPress={() => setCategory(name)}
-                      style={[styles.filter, category === name && styles.filterActive]}>
-                      <Text style={[styles.filterText, category === name && styles.white]}>{name}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-
-              {markets.length > 2 && (
-                <View>
-                  <Text style={styles.filterHeading}>MANDI</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
-                    {markets.map(name => (
-                      <Pressable key={name} onPress={() => setMarket(name)}
-                        style={[styles.filter, styles.filterAlt, market === name && styles.filterActiveAlt]}>
-                        <Text style={[styles.filterText, market === name && styles.white]}>
-                          {name === 'All' ? 'All Mandis' : name}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
+              <CatalogFilters label="Category" options={categories} value={category} onSelect={setCategory} />
+              {markets.length > 2 && <CatalogFilters label="Mandi" options={markets} value={market} onSelect={setMarket} />}
 
               <View style={styles.between}>
                 <View>
                   <Text style={styles.sectionTitle}>Shop Products</Text>
                   <Text style={styles.muted}>{products.length} products available</Text>
+                  {refreshStatus === 'Prices refreshed.' && <Text accessibilityLiveRegion="polite" style={styles.muted}>{refreshStatus}</Text>}
                 </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <ActionButton secondary title={refreshStatus === 'Refreshing…' ? refreshStatus : 'Refresh'}
+                    disabled={loading || manualRefresh.current}
+                    onPress={() => {
+                      if (manualRefresh.current) return;
+                      manualRefresh.current = true;
+                      setRefreshStatus('Refreshing…');
+                      setRevision(v => v + 1);
+                    }} />
                 <View style={styles.toggle}>
                   {['grid', 'list'].map(mode => (
                     <Pressable key={mode} onPress={() => setLayout(mode)}
@@ -986,39 +808,47 @@ export default function Retailer() {
                     </Pressable>
                   ))}
                 </View>
+                </View>
               </View>
             </>
           )}
 
-          {error ? (
+          {error && screen !== 'orders' ? (
             <View style={[styles.panel, { borderColor: colors.pinkSoft }]}>
               <Text style={styles.error}>{error}</Text>
               <ActionButton title="Retry" onPress={() => setRevision(v => v + 1)} />
             </View>
           ) : null}
 
-          {loading && <ActivityIndicator color={colors.forest800} size="large" style={{ marginVertical: 20 }} />}
+          {screen === 'shop' && loading && !items.length && <Skeleton type={layout === 'list' ? 'cart' : 'product'} width={productWidth} count={columns * 2} />}
+          {(screen === 'cart' || screen === 'checkout') && loading && !items.length && cartLines.length > 0 && <Skeleton type="cart" count={Math.min(cartLines.length, 4)} />}
 
-          {screen === 'shop' && (
-            <View style={styles.productGrid} onLayout={e => setGridW(Math.floor(e.nativeEvent.layout.width))}>
-              {products.map(item => (
+          {screen === 'shop' && (!loading || items.length > 0) && (
+            <Reveal><View style={styles.productGrid} onLayout={e => setGridW(Math.floor(e.nativeEvent.layout.width))}>
+              {products.slice(0, limit).map(item => (
                 <ProductCard
                   key={item.id}
                   item={item}
                   width={productWidth}
                   listView={layout === 'list'}
                   quantity={cart[item.id] || 0}
-                  onChange={qty => changeQty(item.id, qty)}
+                  onChange={changeQty}
                 />
               ))}
+              {products.length > limit && (
+                <View style={{ width: '100%', alignItems: 'center' }}>
+                  <ActionButton secondary title={'Show more (' + (products.length - limit) + ')'} onPress={() => setLimit(n => n + 12)} />
+                </View>
+              )}
               {!loading && !error && !products.length && (
                 <View style={[styles.panel, { width: '100%', alignItems: 'center' }]}>
                   <Text style={{ fontSize: 40 }}>🔍</Text>
                   <Text style={styles.strong}>No matching products found</Text>
                   <Text style={styles.muted}>Try a different search or filter.</Text>
+                  {(search || category !== 'All' || market !== 'All') ? <ActionButton secondary title="Clear filters" onPress={() => { setSearch(''); setCategory('All'); setMarket('All'); }} /> : null}
                 </View>
               )}
-            </View>
+            </View></Reveal>
           )}
 
           {(screen === 'cart' || screen === 'checkout') && (
@@ -1031,7 +861,7 @@ export default function Retailer() {
                 {screen === 'cart' ? 'My Cart' : 'Checkout'}
               </Text>
 
-              <Steps screen={screen} />
+              <Steps screen={reviewed && screen === 'checkout' ? 'review' : screen} />
 
               {!cartLines.length && (
                 <View style={[styles.panel, { alignItems: 'center', paddingVertical: 36 }]}>
@@ -1042,7 +872,7 @@ export default function Retailer() {
                 </View>
               )}
 
-              {cartLines.map(line => (
+              {screen === 'cart' && (!loading || items.length > 0) && cartLines.map(line => (
                 <View key={line.id} style={styles.panel}>
                   {!line.item ? (
                     <>
@@ -1083,7 +913,7 @@ export default function Retailer() {
                 </View>
               ))}
 
-              {screen === 'checkout' && cartLines.length > 0 && (
+              {screen === 'checkout' && !reviewed && cartLines.length > 0 && (
                 <View style={styles.panel}>
                   <Text style={styles.sectionTitle}>Delivery Details</Text>
 
@@ -1091,6 +921,7 @@ export default function Retailer() {
                     <View style={styles.formCol}>
                       <Text style={styles.fieldLabel}>Full name</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.name = input; }}
                         value={address.name}
                         onChangeText={v => changeAddress('name', v)}
                         placeholder="Full name"
@@ -1099,10 +930,12 @@ export default function Retailer() {
                         autoComplete="name"
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'name' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                     </View>
                     <View style={styles.formCol}>
                       <Text style={styles.fieldLabel}>Mobile number</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.phone = input; }}
                         value={address.phone}
                         onChangeText={v => changeAddress('phone', v)}
                         placeholder="10-digit mobile number"
@@ -1113,12 +946,14 @@ export default function Retailer() {
                         autoComplete="tel"
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'phone' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                     </View>
                   </View>
 
                   <View>
                     <Text style={styles.fieldLabel}>Address line 1</Text>
                     <TextInput
+                      ref={input => { addressInputs.current.line1 = input; }}
                       value={address.line1}
                       onChangeText={v => changeAddress('line1', v)}
                       placeholder="House / flat no., building, street"
@@ -1127,6 +962,7 @@ export default function Retailer() {
                       autoComplete="address-line1"
                       style={styles.input}
                     />
+                    {!!formError && invalidField === 'line1' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                   </View>
 
                   <View>
@@ -1152,6 +988,7 @@ export default function Retailer() {
                     <View style={[styles.formCol, styles.dropdownAnchor, activeField === 'city' && styles.dropdownLayer]}>
                       <Text style={styles.fieldLabel}>City</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.city = input; }}
                         value={address.city}
                         onChangeText={v => changeAddress('city', v)}
                         onFocus={() => setActiveField('city')}
@@ -1160,6 +997,7 @@ export default function Retailer() {
                         maxLength={80}
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'city' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                       {activeField === 'city' && (
                         <Suggestions list={places} onPick={pickPlace}
                           labelOf={p => `${p.area}, ${p.district}, ${p.state} – ${p.pincode}`} />
@@ -1168,6 +1006,7 @@ export default function Retailer() {
                     <View style={[styles.formCol, styles.dropdownAnchor, activeField === 'district' && styles.dropdownLayer]}>
                       <Text style={styles.fieldLabel}>District</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.district = input; }}
                         value={address.district}
                         onChangeText={v => changeAddress('district', v)}
                         onFocus={() => setActiveField('district')}
@@ -1176,6 +1015,7 @@ export default function Retailer() {
                         maxLength={80}
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'district' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                       {activeField === 'district' && (
                         <Suggestions list={districtMatches} onPick={setSelectedDistrict}
                           labelOf={p => [p.district, p.state].join(', ')} />
@@ -1187,6 +1027,7 @@ export default function Retailer() {
                     <View style={[styles.formCol, styles.dropdownAnchor, activeField === 'state' && styles.dropdownLayer]}>
                       <Text style={styles.fieldLabel}>State</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.state = input; }}
                         value={address.state}
                         onChangeText={v => changeAddress('state', v)}
                         onFocus={() => setActiveField('state')}
@@ -1195,6 +1036,7 @@ export default function Retailer() {
                         maxLength={60}
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'state' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                       {activeField === 'state' && (
                         <Suggestions list={stateMatches} labelOf={st => st}
                           onPick={st => { changeAddress('state', st); setActiveField(''); }} />
@@ -1203,6 +1045,7 @@ export default function Retailer() {
                     <View style={styles.formCol}>
                       <Text style={styles.fieldLabel}>PIN code</Text>
                       <TextInput
+                        ref={input => { addressInputs.current.pincode = input; }}
                         value={address.pincode}
                         onChangeText={v => changeAddress('pincode', v)}
                         onFocus={() => setActiveField('pincode')}
@@ -1214,6 +1057,7 @@ export default function Retailer() {
                         autoComplete="postal-code"
                         style={styles.input}
                       />
+                      {!!formError && invalidField === 'pincode' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
                       {pinStatus ? <Text style={styles.pinStatus}>{pinStatus}</Text> : null}
                     </View>
                   </View>
@@ -1227,11 +1071,11 @@ export default function Retailer() {
                     </View>
                   </View>
 
-                  {formError ? <Text style={styles.error}>{formError}</Text> : null}
+                  {formError && !invalidField ? <Text style={styles.error}>{formError}</Text> : null}
                 </View>
               )}
 
-              {cartLines.length > 0 && (screen === 'cart' || !reviewed) && <BillSummary bill={bill} totalQty={totalQty} />}
+              {cartLines.length > 0 && (screen === 'cart' || !reviewed) && <BillSummary freeDeliveryAbove={FREE_DELIVERY_ABOVE} bill={bill} totalQty={totalQty} />}
 
               {screen === 'checkout' && cartLines.length > 0 && (
                 <>
@@ -1241,7 +1085,9 @@ export default function Retailer() {
 
                   {reviewed && canCheckout && (
                     <View style={[styles.panel, styles.reviewPanel]}>
-                      <Text style={styles.sectionTitle}>Order Review ✓</Text>
+                      <View style={styles.between}><Text style={styles.sectionTitle}>Order Review ✓</Text>
+                        <ActionButton secondary title="Edit details" disabled={placingOrder} onPress={() => setReviewed(false)} />
+                      </View>
                       <Text style={styles.strong}>{address.name}</Text>
                       <Text style={styles.muted}>{address.phone}</Text>
                       <Text style={styles.muted}>
@@ -1288,7 +1134,7 @@ export default function Retailer() {
           >
             <View>
               <Text style={styles.bottomSmall}>{totalQty} kg · {cartLines.length} item{cartLines.length > 1 ? 's' : ''}</Text>
-              <Text style={styles.bottomPrice}>{money(subtotal)}</Text>
+              <Text style={styles.bottomPrice}>{money(bill.items)}</Text>
             </View>
             <Pressable
               disabled={screen === 'cart' && !canCheckout}
@@ -1304,238 +1150,3 @@ export default function Retailer() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.page },
-
-  // header
-  header: { backgroundColor: colors.forest800, width: '100%', zIndex: 10, boxShadow: '0 2px 12px rgba(7,47,0,0.25)' },
-  headerInner: {
-    width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-  },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
-  logoBadge: {
-    width: 44, height: 44, borderRadius: 12, backgroundColor: colors.cream,
-    alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-  },
-  logo: { width: 40, height: 40 },
-  brandName: { color: '#fff', fontSize: 21, fontWeight: '800', letterSpacing: -0.3, fontFamily: font.family },
-  brandSub: { color: colors.mintOnDark, fontSize: 10, fontWeight: '700', letterSpacing: 1.6, fontFamily: font.family },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerCart: {
-    flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 24, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
-  },
-  cartIcon: { fontSize: 15 },
-  cartCount: {
-    minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.pink, paddingHorizontal: 5,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  cartCountText: { color: '#fff', fontSize: 11, fontWeight: '800', fontFamily: font.family },
-  logoutBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8,
-    borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
-  },
-  logoutText: { color: '#fff', fontSize: 12, fontWeight: '700', fontFamily: font.family },
-  white: { color: '#FFFFFF', fontWeight: '700', fontFamily: font.family },
-
-  // hero
-  hero: { position: 'relative', width: '100%' },
-  heroInner: {
-    width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16,
-    paddingTop: 34, paddingBottom: 38, alignItems: 'center',
-  },
-  eyebrow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 14, paddingVertical: 6,
-  },
-  eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
-  eyebrowText: { color: colors.mintOnDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.4, fontFamily: font.family },
-  heroTitle: {
-    color: '#fff', fontSize: 42, fontWeight: '800', letterSpacing: -1, marginTop: 16,
-    textAlign: 'center', fontFamily: font.family,
-  },
-  heroNote: {
-    color: 'rgba(255,255,255,0.78)', fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 22,
-    textAlign: 'center', maxWidth: 520, fontFamily: font.family,
-  },
-  searchBox: {
-    width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#fff', borderRadius: 40, paddingHorizontal: 20, paddingVertical: 4,
-    boxShadow: shadow.search,
-  },
-  searchInput: {
-    flex: 1, paddingVertical: 14, color: colors.ink, fontSize: 15, fontFamily: font.family,
-    outlineStyle: 'none',
-  },
-  trustRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 18 },
-  trustChip: {
-    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
-  },
-  trustText: { color: colors.mintOnDark, fontSize: 11.5, fontWeight: '700', fontFamily: font.family },
-
-  container: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', padding: 16, gap: 18 },
-
-  // filters
-  filterHeading: {
-    color: colors.faint, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5, marginBottom: 8, fontFamily: font.family,
-  },
-  chipScroll: { gap: 8, paddingRight: 16 },
-  filter: {
-    paddingHorizontal: 16, paddingVertical: 9, borderRadius: 22, backgroundColor: colors.card,
-    borderWidth: 1, borderColor: colors.line,
-  },
-  filterAlt: { backgroundColor: colors.cream },
-  filterActive: { backgroundColor: colors.forest800, borderColor: colors.forest800 },
-  filterActiveAlt: { backgroundColor: colors.orangeDeep, borderColor: colors.orangeDeep },
-  filterText: { color: colors.forest800, fontWeight: '700', fontSize: 12.5, fontFamily: font.family },
-
-  toggle: {
-    flexDirection: 'row', backgroundColor: colors.card, borderRadius: 20, padding: 3,
-    borderWidth: 1, borderColor: colors.line,
-  },
-  toggleBtn: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 17 },
-  toggleOn: { backgroundColor: colors.forest800 },
-  toggleText: { color: colors.forest800, fontWeight: '700', fontSize: 12, fontFamily: font.family },
-
-  sectionTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4, fontFamily: font.family },
-  pageTitle: { color: colors.forest800, fontSize: 32, fontWeight: '800', letterSpacing: -0.6, fontFamily: font.family },
-
-  // products
-  productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' },
-  product: {
-    justifyContent: 'space-between',
-    backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.line,
-    padding: 10, gap: 12, boxShadow: shadow.card,
-  },
-  productInCart: { borderColor: colors.green500, boxShadow: shadow.lift },
-  listProduct: { flexDirection: 'row', alignItems: 'stretch', justifyContent: 'flex-start' },
-  productImage: { borderRadius: 16, height: 128, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  listImage: { width: 96, height: 112 },
-  productEmoji: { fontSize: 62 },
-  trendSlot: { position: 'absolute', top: 8, right: 8 },
-  trend: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10 },
-  trendText: { fontSize: 10, fontWeight: '800', fontFamily: font.family },
-  todayBadge: {
-    position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 10,
-  },
-  todayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.green400 },
-  todayText: { color: colors.forest800, fontSize: 9, fontWeight: '800', letterSpacing: 0.8, fontFamily: font.family },
-  productInfo: { flex: 1, minWidth: 0, gap: 4, paddingHorizontal: 4, paddingBottom: 4 },
-  productBottom: { marginTop: 'auto', paddingTop: 6, gap: 2 },
-  categoryLabel: {
-    color: colors.green600, backgroundColor: colors.mintSoft, alignSelf: 'flex-start', paddingHorizontal: 8,
-    paddingVertical: 3, borderRadius: 10, fontWeight: '800', fontSize: 9.5, letterSpacing: 0.8, fontFamily: font.family,
-  },
-  productName: { color: colors.ink, fontSize: 17, fontWeight: '800', letterSpacing: -0.2, fontFamily: font.family },
-  marketTag: { color: colors.orangeDeep, fontWeight: '700', fontSize: 11.5, fontFamily: font.family },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4, marginBottom: 4 },
-  productPrice: { color: colors.forest800, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, fontFamily: font.family },
-  perKg: { color: colors.muted, fontSize: 12, fontWeight: '600', fontFamily: font.family },
-
-  muted: { color: colors.muted, fontSize: 12, lineHeight: 18, fontFamily: font.family },
-  strong: { color: colors.ink, fontWeight: '800', fontFamily: font.family },
-
-  // buttons
-  action: {
-    backgroundColor: colors.forest800, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center',
-  },
-  actionLarge: { paddingVertical: 16, borderRadius: 14 },
-  actionHover: { backgroundColor: colors.forest700 },
-  actionSecondary: { backgroundColor: colors.mintSoft, borderWidth: 1, borderColor: colors.green500 },
-  actionSecondaryHover: { backgroundColor: colors.mint },
-  actionText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13, letterSpacing: 0.4, fontFamily: font.family },
-  disabled: { opacity: 0.45 },
-
-  quantity: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.forest800, borderRadius: 12, minHeight: 42,
-  },
-  qtyButton: { minWidth: 40, paddingHorizontal: 10, paddingVertical: 9, alignItems: 'center' },
-  qtyText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
-  qtyValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '800', fontFamily: font.family },
-
-  // panels / cart
-  panel: {
-    backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.line,
-    padding: 18, gap: 12, boxShadow: shadow.card,
-  },
-  reviewPanel: { borderColor: colors.green500, backgroundColor: colors.mintSoft },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
-  divider: { height: 1, backgroundColor: colors.line },
-  totalLabel: { color: colors.ink, fontWeight: '800', fontSize: 16, fontFamily: font.family },
-  back: { color: colors.forest800, fontWeight: '700', fontFamily: font.family },
-  cartRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  cartEmojiBox: {
-    width: 64, height: 64, borderRadius: 16, backgroundColor: colors.mintSoft,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  cartEmoji: { fontSize: 34 },
-  cartName: { color: colors.ink, fontSize: 16, fontWeight: '800', fontFamily: font.family },
-  lineTotal: { color: colors.forest800, fontSize: 17, fontWeight: '800', fontFamily: font.family },
-  lineFooter: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-    borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12,
-  },
-  remove: { color: colors.pinkDeep, fontWeight: '700', fontFamily: font.family },
-
-  // steps
-  steps: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepDot: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: colors.card, borderWidth: 1.5,
-    borderColor: colors.line, alignItems: 'center', justifyContent: 'center',
-  },
-  stepDotOn: { backgroundColor: colors.forest800, borderColor: colors.forest800 },
-  stepNum: { color: colors.faint, fontSize: 12, fontWeight: '800', fontFamily: font.family },
-  stepLabel: { color: colors.faint, fontSize: 12.5, fontWeight: '700', fontFamily: font.family },
-  stepLine: { flex: 1, height: 2, borderRadius: 1, backgroundColor: colors.line, minWidth: 14 },
-
-  // form
-  formRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  formCol: { flex: 1, flexBasis: 220, minWidth: 0 },
-  optional: { color: colors.faint, fontWeight: '600' },
-  pinHint: { backgroundColor: colors.mintSoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  pinHintText: { color: colors.forest700, fontSize: 12, lineHeight: 17, fontWeight: '600', fontFamily: font.family },
-  pinStatus: { color: colors.green600, fontSize: 11.5, fontWeight: '600', marginTop: 6, fontFamily: font.family },
-  dropdownAnchor: { position: 'relative', alignSelf: 'flex-start' },
-  dropdownLayer: { zIndex: 2 },
-  suggestBox: {
-    position: 'absolute', top: '100%', left: 0, right: 0, maxHeight: 240,
-    marginTop: 6, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line,
-    boxShadow: shadow.card,
-  },
-  suggestItem: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  suggestText: { color: colors.ink, fontSize: 13, fontWeight: '600', fontFamily: font.family },
-  fieldLabel: { color: colors.ink, fontWeight: '700', fontSize: 13, marginBottom: 6, fontFamily: font.family },
-  input: {
-    backgroundColor: colors.cream, borderWidth: 1, borderColor: colors.line, borderRadius: 12,
-    padding: 13, color: colors.ink, fontSize: 14, fontFamily: font.family, outlineStyle: 'none',
-  },
-  payment: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.mintSoft, borderRadius: 14,
-    borderWidth: 1.5, borderColor: colors.green500, padding: 14,
-  },
-  radioOn: {
-    width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.forest800,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.forest800 },
-  nudge: { backgroundColor: colors.orangeSoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  nudgeText: { color: colors.orangeDeep, fontSize: 12, fontWeight: '700', fontFamily: font.family },
-  error: { color: colors.pinkDeep, fontWeight: '600', fontFamily: font.family },
-
-  // floating cart bar
-  bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 12, alignItems: 'center' },
-  bottomInner: {
-    width: '100%', maxWidth: 720, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderRadius: 22, paddingHorizontal: 20, paddingVertical: 12, boxShadow: '0 10px 30px rgba(7,47,0,0.35)',
-  },
-  bottomSmall: { color: colors.mintOnDark, fontSize: 12, fontWeight: '600', fontFamily: font.family },
-  bottomPrice: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', letterSpacing: -0.4, fontFamily: font.family },
-  cartAction: { backgroundColor: colors.cream, borderRadius: 14, paddingHorizontal: 20, paddingVertical: 12 },
-  cartActionText: { color: colors.forest800, fontWeight: '800', fontSize: 14, fontFamily: font.family },
-});

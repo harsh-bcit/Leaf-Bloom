@@ -1,3 +1,4 @@
+import Skeleton, { Reveal } from '../common/Skeleton';
 import React, {
   useCallback,
   useEffect,
@@ -10,7 +11,6 @@ import {
   Text,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 
 import { supabase } from '../../lib/supabase';
@@ -141,15 +141,24 @@ export default function ConsumerOrders({
   const [total, setTotal] = useState(0);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
 
   const requestVersion = useRef(0);
+  const inFlight = useRef(false);
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (manual = false) => {
     if (!userId || !accessToken) return;
 
     const version = ++requestVersion.current;
+    inFlight.current = true;
+    setRefreshing(manual);
+    if (manual) {
+      setMessage('');
+      setLoadError('');
+    }
 
     try {
       let query = supabase
@@ -211,15 +220,19 @@ export default function ConsumerOrders({
 
       if (error) throw error;
 
+      setLoadError('');
       setOrders(data || []);
       setTotal(count || 0);
+      if (manual) setMessage('Orders refreshed.');
 
     } catch {
       if (version === requestVersion.current) {
-        setMessage('Unable to refresh orders.');
+        setLoadError('Unable to refresh orders. Use Refresh to try again.');
       }
     } finally {
       if (version === requestVersion.current) {
+        inFlight.current = false;
+        setRefreshing(false);
         setLoading(false);
       }
     }
@@ -232,7 +245,9 @@ export default function ConsumerOrders({
 
     loadOrders();
 
-    const timer = setInterval(loadOrders, 15000);
+    const timer = setInterval(() => {
+      if (!inFlight.current && (typeof document === 'undefined' || !document.hidden)) loadOrders();
+    }, 15000);
 
     return () => {
       clearInterval(timer);
@@ -303,12 +318,10 @@ export default function ConsumerOrders({
         </View>
 
         <Button
-          title="Refresh"
+          title={refreshing ? 'Refreshing…' : 'Refresh'}
           secondary
-          onPress={() => {
-            setMessage('');
-            loadOrders();
-          }}
+          disabled={loading || refreshing}
+          onPress={() => loadOrders(true)}
         />
       </View>
 
@@ -348,13 +361,11 @@ export default function ConsumerOrders({
       )}
 
       {loading && (
-        <ActivityIndicator
-          color={colors.forest800}
-          size="large"
-        />
+        <Skeleton type="orders" />
       )}
 
-      {!loading && !orders.length && (
+      {!!loadError && <Text accessibilityRole="alert" style={styles.cancelText}>{loadError}</Text>}
+      {!loadError && !loading && !orders.length && (
         <View style={styles.panel}>
           <Text style={styles.sectionTitle}>
             No orders found
@@ -382,7 +393,7 @@ export default function ConsumerOrders({
         ].includes(order.status);
 
         return (
-          <View key={order.id} style={styles.panel}>
+          <Reveal key={order.id}><View style={styles.panel}>
 
             <View style={styles.between}>
               <Text style={styles.strong}>
@@ -407,7 +418,8 @@ export default function ConsumerOrders({
               )}
             </Text>
 
-            {items.map(item => (
+            {!isExpanded && <Text style={styles.muted} numberOfLines={2}>{items.map(item => item.commodity_name + ' × ' + item.quantity_kg + ' kg').join(', ')}</Text>}
+            {isExpanded && items.map(item => (
               <View key={item.id} style={styles.item}>
 
                 <View style={{ flex: 1, gap: 4 }}>
@@ -557,7 +569,7 @@ export default function ConsumerOrders({
                 )}
             </View>
 
-          </View>
+          </View></Reveal>
         );
       })}
 

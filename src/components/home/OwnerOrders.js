@@ -1,3 +1,4 @@
+import Skeleton, { Reveal } from '../common/Skeleton';
 import React, {
   useCallback,
   useEffect,
@@ -9,7 +10,6 @@ import {
   Text,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 
 import { supabase } from '../../lib/supabase';
@@ -286,9 +286,7 @@ export default function OwnerOrders({ accessToken }) {
         )}
 
         {loading && (
-          <ActivityIndicator
-            color={colors.forest800}
-          />
+          <Skeleton type="orders" />
         )}
 
         {!loading && !orders.length && (
@@ -301,7 +299,7 @@ export default function OwnerOrders({ accessToken }) {
           const address = order.delivery_address || {};
 
           return (
-            <View key={order.id} style={styles.order}>
+            <Reveal key={order.id}><View style={styles.order}>
 
               <View style={styles.between}>
                 <Text style={styles.strong}>
@@ -480,7 +478,7 @@ export default function OwnerOrders({ accessToken }) {
                   )}
 
               </View>
-            </View>
+            </View></Reveal>
           );
         })}
 

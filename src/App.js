@@ -1,5 +1,6 @@
+import Skeleton, { Reveal } from './components/common/Skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, Text, StatusBar, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, View, Text, StatusBar, StyleSheet } from 'react-native';
 import { colors } from './theme';
 import { fetchPrices, makeItems } from './services/api';
 import Header from './components/common/Header';
@@ -28,7 +29,7 @@ export default function App() {
 
 function AppContent() {
   const { user, role, loading, roleLoading, roleError, accessToken } = useAuth();
-  if (loading || roleLoading) return <Text>Loading account...</Text>;
+  if (loading || roleLoading) return <View style={styles.root}><View style={{ backgroundColor: colors.forest800, padding: 16 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Leaf &amp; Bloom</Text></View><Skeleton type="dashboard" /></View>;
   if (user && (roleError || !role || !accessToken)) {
     return <Text>Unable to verify account permissions.</Text>;
   }
@@ -77,11 +78,14 @@ function AppContent() {
 }
 
 function Home({ accessToken }) {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const [ownerTab, setOwnerTab] = useState('Dashboard');
+  const isOwner = role === 'owner';
+  const boardOpen = !isOwner || ownerTab === 'Live Board';
   const [lang, setLang] = useState(getSavedWebLanguage);
   const [selectedId, setSelectedId] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
-  const [feed, setFeed] = useState({ commodities: [], status: 'Loading Gurgaon prices…', hasError: false, dataSource: 'none' });
+  const [feed, setFeed] = useState({ commodities: [], pending: true, status: 'Loading Gurgaon prices…', hasError: false, dataSource: 'none' });
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   useEffect(() => {
@@ -129,10 +133,11 @@ function Home({ accessToken }) {
   const detailY = useRef(0);
 
   const select = useCallback((id) => {
+    if (isOwner) setOwnerTab('Live Board');
     setSelectedId(id);
     // wait for the detail section to lay out, then bring it into view
     setTimeout(() => scroller.current && scroller.current.scrollTo({ y: Math.max(detailY.current - 96, 0), animated: true }), 80);
-  }, []);
+  }, [isOwner]);
 
   const home = useCallback(() => {
     setSelectedId(null);
@@ -145,12 +150,26 @@ function Home({ accessToken }) {
     <View style={styles.root}>
       <StatusBar barStyle="light-content" />
       <ScrollView ref={scroller} stickyHeaderIndices={[0]} contentContainerStyle={{ backgroundColor: colors.page }} keyboardShouldPersistTaps="handled">
-        <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={home} onOpenAuth={() => setAuthOpen(true)} />
+        <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={() => { setOwnerTab('Dashboard'); home(); }} onOpenAuth={() => setAuthOpen(true)} />
         <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
         <Hero items={items} lang={lang} onSelect={select} selectedId={selectedId} />
-        {['owner', 'merchant', 'consumer'].includes(feed.role) && (
-          <RoleDashboard role={feed.role} user={user} items={items} lang={lang} onSelect={select} />
+        {(isOwner || ['merchant', 'consumer'].includes(feed.role)) && (
+          <RoleDashboard role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select}>
+            {isOwner && (
+            <View accessibilityRole="tablist" style={styles.tabs}>
+              {[['Dashboard', '⊞'], ['Live Board', '▥'], ['Orders', '≡']].map(([tab, icon]) => (
+                <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: ownerTab === tab }}
+                  onPress={() => { setOwnerTab(tab); setSelectedId(null); }}
+                  style={[styles.tab, ownerTab === tab && styles.activeTab]}>
+                  <Text style={[styles.tabText, ownerTab === tab && styles.activeTabText]}>{icon}  {tab}</Text>
+                  {tab === 'Live Board' && <View style={styles.liveDot} />}
+                </Pressable>
+              ))}
+            </View>
+            )}
+          </RoleDashboard>
         )}
+        <View style={isOwner && ownerTab !== 'Dashboard' ? styles.hidden : undefined}>
         {feed.role === 'owner' && feed.pricingSettings && (
           <OwnerPricing
             settings={feed.pricingSettings}
@@ -163,17 +182,28 @@ function Home({ accessToken }) {
             onSynced={() => setRefreshVersion(v => v + 1)}
           />
         )}
-        {feed.role === 'owner' && <OwnerOrders accessToken={accessToken} />}
-        {item && (
+        </View>
+        {isOwner && ownerTab === 'Orders' && <OwnerOrders accessToken={accessToken} />}
+        {boardOpen && item && (
           <View onLayout={(e) => (detailY.current = e.nativeEvent.layout.y)}>
             <Detail key={item.id} item={item} lang={lang} onClose={home} />
           </View>
         )}
-        <LiveBoard items={items} feed={feed} lang={lang} onSelect={select} selectedId={selectedId} />
+        {feed.pending && <Skeleton type={boardOpen ? 'price' : 'dashboard'} />}
+        {boardOpen && !feed.pending && <Reveal><LiveBoard items={items} feed={feed} lang={lang} onSelect={select} selectedId={selectedId} /></Reveal>}
         <Footer />
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: colors.page } });
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.page },
+  tabs: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 32, padding: 4 },
+  tab: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 12, minHeight: 40, borderRadius: 24 },
+  activeTab: { backgroundColor: colors.forest800 },
+  tabText: { fontSize: 13, color: colors.forest800, fontWeight: '700' },
+  activeTabText: { color: '#fff' },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lime },
+  hidden: { display: 'none' },
+});
