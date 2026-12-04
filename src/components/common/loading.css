@@ -16,3 +16,15 @@
 @keyframes lb-shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @keyframes lb-appear{from{opacity:.2}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.lb-placeholder:after,.lb-reveal{animation:none}}
+
+.lb-hero-chips,.lb-hero-stats{flex-flow:row wrap;justify-content:center}
+.lb-hero-chips{margin-top:24px;gap:8px}
+.lb-hero-stats{margin-top:30px}
+.lb-hero-chips .lb-placeholder,.lb-hero-stats .lb-placeholder{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+.lb-hero-chips .lb-placeholder{height:32px;width:90px;padding:0;border-radius:20px}
+.lb-hero-chips .lb-placeholder:nth-child(even){width:124px}
+.lb-hero-chips .lb-lines{display:none}
+.lb-hero-stats .lb-placeholder{flex:1;min-width:min(200px,100%);border-radius:16px;padding:13px 16px}
+.lb-hero-stats .lb-lines{gap:7px}
+.lb-hero-stats .lb-shape{background:rgba(255,255,255,.18)}
+.lb-hero-chips .lb-placeholder:after,.lb-hero-stats .lb-placeholder:after{opacity:.23}

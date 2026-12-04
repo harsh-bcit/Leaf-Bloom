@@ -152,7 +152,7 @@ function Home({ accessToken }) {
       <ScrollView ref={scroller} stickyHeaderIndices={[0]} contentContainerStyle={{ backgroundColor: colors.page }} keyboardShouldPersistTaps="handled">
         <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={() => { setOwnerTab('Dashboard'); home(); }} onOpenAuth={() => setAuthOpen(true)} />
         <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
-        <Hero items={items} lang={lang} onSelect={select} selectedId={selectedId} />
+        <Hero loading={feed.pending} items={items} lang={lang} onSelect={select} selectedId={selectedId} />
         {(isOwner || ['merchant', 'consumer'].includes(feed.role)) && (
           <RoleDashboard role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select}>
             {isOwner && (

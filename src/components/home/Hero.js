@@ -1,3 +1,4 @@
+import Skeleton, { Reveal } from '../common/Skeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, Animated, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,7 +17,7 @@ function Highlight({ text, q, style, hlStyle }) {
   );
 }
 
-export default function Hero({ items, lang, onSelect, selectedId, children }) {
+export default function Hero({ items, lang, onSelect, selectedId, children, loading }) {
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -215,56 +216,65 @@ export default function Hero({ items, lang, onSelect, selectedId, children }) {
           )}
         </View>
 
-        <View style={styles.chips}>
-          <Text style={styles.trendingLabel}>Popular:</Text>
-          {items.slice(0, 6).map(it => {
-            const id = it.id;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => pick(it)}
-                style={({ hovered, pressed }) => [styles.chip, (hovered || pressed) && styles.chipHover, selectedId === id && styles.chipOn]}
-              >
-                <Text style={[styles.chipTxt, selectedId === id && { color: colors.forest800 }]}>{lang === 'hi' ? it.hi : it.en}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {loading ? (
+          <>
+            <Skeleton type="hero-chips" count={6} />
+            <Skeleton type="hero-stats" count={3} />
+          </>
+        ) : (
+          <Reveal style={{ width: '100%' }}>
+            <View style={styles.chips}>
+              <Text style={styles.trendingLabel}>Popular:</Text>
+              {items.slice(0, 6).map(it => {
+                const id = it.id;
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => pick(it)}
+                    style={({ hovered, pressed }) => [styles.chip, (hovered || pressed) && styles.chipHover, selectedId === id && styles.chipOn]}
+                  >
+                    <Text style={[styles.chipTxt, selectedId === id && { color: colors.forest800 }]}>{lang === 'hi' ? it.hi : it.en}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-        {/* Live Market Pulse Cards */}
-        <View style={styles.pulseGrid}>
-          <View style={styles.pulseCard}>
-            <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
-            <Text style={styles.pulseVal}>
-              {new Set(items.map(i => i.key)).size} Commodities
-            </Text>
-            <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
-          </View>
+            {/* Live Market Pulse Cards */}
+            <View style={styles.pulseGrid}>
+              <View style={styles.pulseCard}>
+                <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
+                <Text style={styles.pulseVal}>
+                  {new Set(items.map(i => i.key)).size} Commodities
+                </Text>
+                <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
+              </View>
 
-          {marketHighlights.gainer && (
-            <Pressable onPress={() => pick(marketHighlights.gainer)} style={styles.pulseCard}>
-              <Text style={[styles.pulseLabel, { color: colors.mintOnDark }]}>TOP GAINER</Text>
-              <Text style={styles.pulseVal} numberOfLines={1}>
-                {lang === 'hi' ? marketHighlights.gainer.hi : marketHighlights.gainer.en}
-              </Text>
-              <Text style={[styles.pulseMeta, { color: colors.mintOnDark }]}>
-                ▲ +{marketHighlights.gainer.changePct.toFixed(1)}% (₹{marketHighlights.gainer.price.toFixed(2)}/kg)
-              </Text>
-            </Pressable>
-          )}
+              {marketHighlights.gainer && (
+                <Pressable onPress={() => pick(marketHighlights.gainer)} style={styles.pulseCard}>
+                  <Text style={[styles.pulseLabel, { color: colors.mintOnDark }]}>TOP GAINER</Text>
+                  <Text style={styles.pulseVal} numberOfLines={1}>
+                    {lang === 'hi' ? marketHighlights.gainer.hi : marketHighlights.gainer.en}
+                  </Text>
+                  <Text style={[styles.pulseMeta, { color: colors.mintOnDark }]}>
+                    ▲ +{marketHighlights.gainer.changePct.toFixed(1)}% (₹{marketHighlights.gainer.price.toFixed(2)}/kg)
+                  </Text>
+                </Pressable>
+              )}
 
-          {marketHighlights.loser && (
-            <Pressable onPress={() => pick(marketHighlights.loser)} style={styles.pulseCard}>
-              <Text style={[styles.pulseLabel, { color: colors.pinkOnDark }]}>BIGGEST DROP</Text>
-              <Text style={styles.pulseVal} numberOfLines={1}>
-                {lang === 'hi' ? marketHighlights.loser.hi : marketHighlights.loser.en}
-              </Text>
-              <Text style={[styles.pulseMeta, { color: colors.pinkOnDark }]}>
-                ▼ {marketHighlights.loser.changePct.toFixed(1)}% (₹{marketHighlights.loser.price.toFixed(2)}/kg)
-              </Text>
-            </Pressable>
-          )}
-        </View>
+              {marketHighlights.loser && (
+                <Pressable onPress={() => pick(marketHighlights.loser)} style={styles.pulseCard}>
+                  <Text style={[styles.pulseLabel, { color: colors.pinkOnDark }]}>BIGGEST DROP</Text>
+                  <Text style={styles.pulseVal} numberOfLines={1}>
+                    {lang === 'hi' ? marketHighlights.loser.hi : marketHighlights.loser.en}
+                  </Text>
+                  <Text style={[styles.pulseMeta, { color: colors.pinkOnDark }]}>
+                    ▼ {marketHighlights.loser.changePct.toFixed(1)}% (₹{marketHighlights.loser.price.toFixed(2)}/kg)
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          </Reveal>
+        )}
         {children}
       </View>
     </View>
