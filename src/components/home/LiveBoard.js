@@ -322,7 +322,7 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 24, paddingTop: 34, overflow: 'hidden' },
+  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', marginHorizontal: 'auto', paddingHorizontal: 12, paddingBottom: 24, paddingTop: 34, overflow: 'hidden' },
   headRow: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
     paddingHorizontal: 4, marginBottom: 18, gap: 12, maxWidth: '100%',

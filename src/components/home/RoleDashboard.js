@@ -75,12 +75,13 @@ function MoverList({ title, sub, rows, tone, lang, onSelect }) {
 }
 
 export function WelcomeCard({ badge, label, title, intro, name, children }) {
+  const compact = useWindowDimensions().width < 600;
   return (
     <View style={styles.welcome}>
       <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-        <LeafShape size={220} style={{ position: 'absolute', right: -50, top: -60, transform: [{ rotate: '22deg' }] }} opacity={0.09} />
-        <BloomShape size={150} style={{ position: 'absolute', right: 20, bottom: -50 }} opacity={0.16} />
+        <LeafShape size={compact ? 30 : 64} style={{ position: 'absolute', right: 8, bottom: 8, transform: [{ rotate: '22deg' }] }} opacity={0.09} />
+        <BloomShape size={compact ? 22 : 40} style={{ position: 'absolute', right: compact ? 44 : 82, bottom: 8 }} opacity={0.16} />
       </View>
       <View style={styles.welcomeTop}>
         <View style={styles.roleRow}>

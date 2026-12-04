@@ -50,8 +50,8 @@ export default function Detail({ item: originalItem, lang, onClose }) {
     <View style={styles.live}>
       <LinearGradient colors={[colors.forest950, colors.forest800, colors.forest900]} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-        <LeafShape size={190} style={{ position: 'absolute', right: -40, top: -40, transform: [{ rotate: '22deg' }] }} opacity={0.1} />
-        <BloomShape size={130} style={{ position: 'absolute', right: -24, bottom: -34 }} opacity={0.18} />
+        <LeafShape size={wide ? 72 : 36} style={{ position: 'absolute', right: 6, top: 4, transform: [{ rotate: '22deg' }] }} opacity={0.1} />
+        <BloomShape size={wide ? 42 : 24} style={{ position: 'absolute', right: 6, bottom: 4 }} opacity={0.18} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={styles.liveDot} />

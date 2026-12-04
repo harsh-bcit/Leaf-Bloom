@@ -686,9 +686,9 @@ export default function Retailer() {
               style={StyleSheet.absoluteFill}
             />
             <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-              <LeafShape size={340} style={{ position: 'absolute', right: -80, top: -60, transform: [{ rotate: '22deg' }] }} opacity={0.08} />
-              <LeafShape size={260} style={{ position: 'absolute', left: -90, bottom: -70, transform: [{ rotate: '-150deg' }] }} opacity={0.07} color={colors.lime} />
-              <BloomShape size={220} style={{ position: 'absolute', right: 40, bottom: -110 }} opacity={0.14} />
+              <LeafShape size={108} style={{ position: 'absolute', right: 3, top: 4, transform: [{ rotate: '22deg' }] }} opacity={0.08} />
+              <LeafShape size={72} style={{ position: 'absolute', left: 3, bottom: 4, transform: [{ rotate: '-150deg' }] }} opacity={0.07} color={colors.lime} />
+              <BloomShape size={48} style={{ position: 'absolute', right: 8, bottom: 4 }} opacity={0.14} />
             </View>
 
             <View style={styles.heroInner}>
