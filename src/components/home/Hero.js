@@ -207,7 +207,7 @@ export default function Hero({ items, lang, onSelect, selectedId }) {
                       <Highlight text={it.en} q={q} style={styles.optEn} hlStyle={styles.hl} />
                       <Highlight text={it.hi} q={q} style={styles.optHi} hlStyle={styles.hl} />
                     </View>
-                    <Text style={styles.optCat}>{it.category}</Text>
+                    <Text style={styles.optCat}>{[it.market, it.variety, it.grade].filter(Boolean).join(' · ')}</Text>
                   </Pressable>
                 ))
               )}
@@ -236,7 +236,7 @@ export default function Hero({ items, lang, onSelect, selectedId }) {
           <View style={styles.pulseCard}>
             <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
             <Text style={styles.pulseVal}>
-              {items.length} Commodities
+              {new Set(items.map(i => i.key)).size} Commodities
             </Text>
             <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
           </View>

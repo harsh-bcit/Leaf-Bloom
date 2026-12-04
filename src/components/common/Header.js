@@ -29,7 +29,7 @@ function Ticker({ items, onSelect }) {
         const hasChg = Number.isFinite(it.changePct) && it.changePct !== 0;
         return (
           <Pressable key={it.id} style={styles.tickItem} onPress={() => onSelect(it.id)}>
-            <Text style={styles.tickName}>{it.en}</Text>
+            <Text style={styles.tickName}>{it.en} · {it.market}</Text>
             <Text style={styles.tickPrice}>{amount(it.price, it.symbol)}</Text>
             {hasChg && (
               <Text style={[styles.tickChg, { color: up ? colors.mintOnDark : colors.pinkOnDark }]}>

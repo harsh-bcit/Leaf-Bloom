@@ -111,6 +111,13 @@ function PriceCard({ item, lang, onPress, active, unitMode, compact }) {
             <Text style={styles.infoMarket} numberOfLines={1}>{item.market}</Text>
           </View>
           {isOwner && (
+            <View style={styles.tagRow}>
+              <View style={styles.tag}>
+                <Text style={styles.tagTxt}>{item.isToday ? 'Today’s reported price' : 'Last available price'}</Text>
+              </View>
+            </View>
+          )}
+          {isOwner && (
             <Text style={styles.priceInfoText}>Price date: {item.latest.date}</Text>
           )}
           {(!!item.variety || !!item.grade) && (
@@ -149,6 +156,10 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
   const [filter, setFilter] = useState('All');
   const [unitMode, setUnitMode] = useState('kg');
   const [sortBy, setSortBy] = useState('az');
+  const [marketFilter, setMarketFilter] = useState('All Mandis');
+  const markets = useMemo(() => [...new Set(items.map(item => item.market))].sort(), [items]);
+  const filteredItems = useMemo(() => marketFilter === 'All Mandis' ? items
+    : items.filter(item => item.market === marketFilter), [items, marketFilter]);
   const gap = 14;
 
   const categories = useMemo(() => [...new Set(items.map(item => item.category))], [items]);
@@ -175,15 +186,15 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
           badgeBg: colors.cream,
           badgeTxt: colors.muted,
         },
-        list: items.filter(item => item.category === catKey).sort(sorter),
+        list: filteredItems.filter(item => item.category === catKey).sort(sorter),
       }))
       .filter((sec) => sec.list.length > 0);
-  }, [items, filter, sortBy, categories]);
+  }, [filteredItems, filter, sortBy, categories]);
 
   const counts = useMemo(() => ({
-    All: items.length,
-    ...Object.fromEntries(categories.map(cat => [cat, items.filter(item => item.category === cat).length])),
-  }), [items, categories]);
+    All: new Set(filteredItems.map(item => item.key)).size,
+    ...Object.fromEntries(categories.map(cat => [cat, new Set(filteredItems.filter(item => item.category === cat).map(item => item.key)).size])),
+  }), [filteredItems, categories]);
 
   return (
     <View style={styles.wrap}>
@@ -205,6 +216,20 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
             ].filter(Boolean).join(' · ')}
           </Text>
         </View>
+      </View>
+
+      <View style={{ marginBottom: 16, gap: 8 }}>
+        <Text style={styles.priceInfoText}>Filter by mandi</Text>
+        <View style={styles.filterRow}>
+          {['All Mandis', ...markets].map(market => (
+            <Pressable key={market} onPress={() => setMarketFilter(market)}
+              accessibilityState={{ selected: marketFilter === market }}
+              style={[styles.filterBtn, marketFilter === market && styles.filterBtnOn]}>
+              <Text style={[styles.filterTxt, marketFilter === market && styles.filterTxtOn]}>{market}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.priceInfoText}>{counts.All} commodities · {filteredItems.length} price cards</Text>
       </View>
 
       <View style={styles.toolbar}>

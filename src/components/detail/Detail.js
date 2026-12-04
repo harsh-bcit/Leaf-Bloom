@@ -137,7 +137,7 @@ export default function Detail({ item: originalItem, lang, onClose }) {
           ['latest', 'Latest Price Series'],
           ['district', 'District History'],
           ['market', 'Mandi History'],
-        ].filter(([key]) => key !== 'market' || originalItem.liveSeries?.length).map(([key, label]) => (
+        ].filter(([key]) => (key !== 'market' || originalItem.liveSeries?.length) && (key !== 'district' || originalItem.districtSeries?.length)).map(([key, label]) => (
           <Pressable
             key={key}
             accessibilityRole="button"

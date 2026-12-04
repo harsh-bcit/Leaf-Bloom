@@ -1,6 +1,6 @@
-export async function getRequestRole(req) {
+export async function getRequestIdentity(req) {
   const authorization = req.headers.authorization;
-  if (authorization === undefined) return 'guest';
+  if (authorization === undefined) return { role: 'guest', userId: null };
   if (typeof authorization !== 'string' || !/^Bearer \S+$/.test(authorization)) {
     throw new Error('Invalid authorization header');
   }
@@ -28,5 +28,10 @@ export async function getRequestRole(req) {
   if (!['owner', 'admin', 'merchant', 'consumer'].includes(role)) {
     throw new Error('User role not assigned');
   }
-  return role;
+  return { role, userId: user.id };
+}
+
+export async function getRequestRole(req) {
+  const identity = await getRequestIdentity(req);
+  return identity.role;
 }

@@ -5,6 +5,7 @@ import { fetchPrices, makeItems } from './services/api';
 import Header from './components/common/Header';
 import Hero from './components/home/Hero';
 import OwnerPricing from './components/home/OwnerPricing';
+import OwnerOrders from './components/home/OwnerOrders';
 import OwnerSync from './components/home/OwnerSync';
 import RoleDashboard from './components/home/RoleDashboard';
 import Detail from './components/detail/Detail';
@@ -13,6 +14,8 @@ import Footer from './components/common/Footer';
 import LivePage from './components/market/LivePage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthModal from './components/auth/AuthModal';
+import AdminDashboard from './components/admin/AdminDashboard';
+import Retailer from './components/retailer/Retailer';
 import { initWebTranslate, setWebLanguage, getSavedWebLanguage } from './utils/translate';
 
 export default function App() {
@@ -30,6 +33,43 @@ function AppContent() {
     return <Text>Unable to verify account permissions.</Text>;
   }
   const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
+  if (role === 'admin' && user && accessToken) {
+    return <AdminDashboard key={user.id} />;
+  }
+  if (path === '/admin') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold' }}>Access Denied</Text>
+        <Text>Please log in with an Admin account.</Text>
+        <Text
+          accessibilityRole="link"
+          onPress={() => { window.location.href = '/'; }}
+          style={{ color: '#167A57', marginTop: 20 }}
+        >
+          Return to Homepage
+        </Text>
+      </View>
+    );
+  }
+  // Consumer retail application
+  if (role === 'consumer' && user && accessToken) {
+    return <Retailer key={user.id} />;
+  }
+  if (path === '/retailer' || path.startsWith('/retailer/')) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.page, justifyContent: 'center', alignItems: 'center', padding: 20, gap: 16 }}>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: colors.forest800 }}>Consumer Access Required</Text>
+        <Text>Please log in with a Consumer account.</Text>
+        <Text
+          accessibilityRole="link"
+          onPress={() => { window.location.href = '/'; }}
+          style={{ color: colors.forest800, fontWeight: '700' }}
+        >
+          Return to Homepage
+        </Text>
+      </View>
+    );
+  }
   const accountKey = `${user?.id || 'guest'}:${role || 'consumer'}`;
   return path === '/live'
     ? <LivePage key={accountKey} accessToken={accessToken} />
@@ -123,6 +163,7 @@ function Home({ accessToken }) {
             onSynced={() => setRefreshVersion(v => v + 1)}
           />
         )}
+        {feed.role === 'owner' && <OwnerOrders accessToken={accessToken} />}
         {item && (
           <View onLayout={(e) => (detailY.current = e.nativeEvent.layout.y)}>
             <Detail key={item.id} item={item} lang={lang} onClose={home} />

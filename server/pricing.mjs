@@ -67,3 +67,16 @@ export function selectMarketSeries(rows) {
       a.price_date.localeCompare(b.price_date)
     );
 }
+
+export function groupMarketSeries(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = marketIdentity(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return [...groups.entries()].map(([id, records]) => ({
+    id,
+    records: records.sort((a, b) => a.price_date.localeCompare(b.price_date)),
+  }));
+}

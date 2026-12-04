@@ -1,0 +1,25 @@
+{
+  "name": "leaf-and-bloom",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node node_modules/expo/bin/cli start --web",
+    "web": "node node_modules/expo/bin/cli start --web",
+    "build": "node node_modules/expo/bin/cli export --platform web",
+    "check": "node --check server/api.mjs && node --check server/store.mjs && node --check server/auth.mjs && node --check server/pricing.mjs && node --check server/utils.mjs"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "country-state-city": "^3.2.1",
+    "expo": "^54.0.38",
+    "expo-linear-gradient": "~15.0.8",
+    "india-state-district": "^1.0.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-native": "^0.81.5",
+    "react-native-svg": "15.12.1",
+    "react-native-web": "^0.21.4"
+  }
+}

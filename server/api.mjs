@@ -5,7 +5,8 @@ import {
   loadLatestSync,
 } from './store.mjs';
 
-import { getRequestRole } from './auth.mjs';
+import { getRequestIdentity } from './auth.mjs';
+import { placeRetailOrder } from './orders.mjs';
 import { indiaToday, validPrice } from './utils.mjs';
 
 import { DISPLAY_NAMES } from './commodities.mjs';
@@ -15,7 +16,40 @@ import {
   pricedRecord,
   marketIdentity,
   selectMarketSeries,
+  groupMarketSeries,
 } from './pricing.mjs';
+
+async function fetchTodayGurgaon() {
+  const key = process.env.DATAGOV_API_KEY;
+  if (!key) throw new Error('Missing government API key');
+  const today = indiaToday();
+  const url = new URL('https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070');
+  url.search = new URLSearchParams({
+    'api-key': key, format: 'json', limit: '100',
+    'filters[state.keyword]': 'Haryana', 'filters[district]': 'Gurgaon',
+  });
+  const rows = [];
+  const signal = AbortSignal.timeout(25000);
+  for (let offset = 0; ; ) {
+    url.searchParams.set('offset', String(offset));
+    const response = await fetch(url, { signal, cache: 'no-store' });
+    if (!response.ok) throw new Error('Government API unavailable');
+    const body = await response.json();
+    if ((body.status && body.status !== 'ok') || !Array.isArray(body.records)) {
+      throw new Error('Invalid government API response');
+    }
+    for (const r of body.records) {
+      const date = String(r.arrival_date).split('/').reverse().join('-');
+      if (date === today && /^haryana$/i.test(r.state) && /^(gurgaon|gurugram)$/i.test(r.district)
+          && r.market && r.commodity && validPrice(r.modal_price) !== null) {
+        rows.push({ ...r, date });
+      }
+    }
+    offset += body.records.length;
+    if (!body.records.length || offset >= Number(body.total)) break;
+  }
+  return rows;
+}
 
 function send(res, status, body) {
   res.writeHead(status, {
@@ -37,7 +71,11 @@ function toResponse(doc, liveRows, role, settings, sync) {
     liveByCommodity.set(row.commodity_key, list);
   }
 
-  const commodities = Object.entries(doc.district)
+  const entries = new Map(Object.entries(doc.district));
+  for (const [key, [row]] of liveByCommodity) {
+    if (!entries.has(key)) entries.set(key, { commodity: row.commodity_name, group: row.commodity_group, records: [] });
+  }
+  const commodities = [...entries]
     .map(([key, entry]) => {
       const series = entry.records.map(
         ([date, quintal, , source]) => ({
@@ -52,21 +90,24 @@ function toResponse(doc, liveRows, role, settings, sync) {
         })
       );
 
-      const liveSeries = selectMarketSeries(
-        liveByCommodity.get(key) || []
-      ).map(row => ({
+      const commodityRows = liveByCommodity.get(key) || [];
+      const formatLiveRecord = row => ({
         date: row.price_date,
         market: row.market_name,
         variety: row.variety,
         grade: row.grade,
         source: 'data.gov.in',
-        fetchedAt: row.last_fetched_at,
+        ...(role === 'owner' ? { fetchedAt: row.last_fetched_at } : {}),
 
         ...pricedRecord(
           Number(row.modal_quintal) / 100,
           role,
           settings
         ),
+      });
+      const liveSeries = selectMarketSeries(commodityRows).map(formatLiveRecord);
+      const marketSeries = groupMarketSeries(commodityRows).map(({ id, records }) => ({
+        id, series: records.map(formatLiveRecord),
       }));
 
       return {
@@ -75,6 +116,7 @@ function toResponse(doc, liveRows, role, settings, sync) {
         group: entry.group || null,
         series,
         liveSeries,
+        marketSeries,
       };
     })
     .filter(c => c.series.length || c.liveSeries.length);
@@ -144,19 +186,65 @@ async function manualSync(req, res, role) {
 export async function gurgaonApi(req, res) {
   const url = new URL(req.url, 'http://localhost');
 
+  let identity;
   let role;
 
   try {
-  role = await getRequestRole(req);
-} catch (error) {
-  console.error('Auth verification failed:', error.message);
-
-  return send(res, 401, {
-    error: 'Unable to verify user session.',
-  });
-}
+    identity = await getRequestIdentity(req);
+    role = identity.role;
+  } catch {
+    return send(res, 401, {
+      error: 'Unable to verify user session.',
+    });
+  }
 
   try {
+    if (url.pathname === '/api/gurgaon/orders') {
+
+      if (req.method !== 'POST') {
+        return send(res, 405, {
+          error: 'Use POST.',
+        });
+      }
+
+      try {
+        const result = await placeRetailOrder(
+          req,
+          identity,
+          async () => {
+            const [doc, liveRows, settings] =
+              await Promise.all([
+                loadDistrict(),
+                loadLiveRecords(),
+                loadPricingSettings(),
+              ]);
+
+            return toResponse(
+              doc,
+              liveRows,
+              'consumer',
+              settings,
+              null
+            ).commodities;
+          }
+        );
+
+        return send(res, 200, result);
+
+      } catch (error) {
+        if (!error.status) {
+          console.error('Retail order request failed.');
+        }
+
+        return send(res, error.status || 502, {
+          error: error.status
+            ? error.message
+            : 'Unable to submit order. Please retry.',
+          code: error.code || 'ORDER_UNAVAILABLE',
+        });
+      }
+    }
+
     if (url.pathname === '/api/gurgaon/refresh') {
       if (req.method !== 'POST') {
         return send(res, 405, { error: 'Use POST.' });
@@ -170,13 +258,16 @@ export async function gurgaonApi(req, res) {
     }
 
     if (url.pathname === '/api/gurgaon/live') {
-      const [records, settings, sync] = await Promise.all([
-        loadLiveRecords(),
-        loadPricingSettings(),
-        loadLatestSync(),
-      ]);
+      let records;
+      try {
+        records = await fetchTodayGurgaon();
+      } catch {
+        return send(res, 502, { error: 'Unable to fetch live prices from Data.gov.in.' });
+      }
+      const settings = records.length && role !== 'owner' && role !== 'guest'
+        ? await loadPricingSettings() : null;
 
-      const markup = role === 'owner' || role === 'guest'
+      const markup = !settings
         ? 0
         : role === 'merchant'
           ? settings.merchantMarkup
@@ -192,29 +283,11 @@ export async function gurgaonApi(req, res) {
         );
       };
 
-      // Show latest available report for each market/variety/grade.
-      const latest = new Map();
-      const today = indiaToday();
-      for (const row of records) {
-        if (!row.market_name || !row.commodity_name || validPrice(row.modal_quintal) === null) continue;
-        const date = row.price_date;
-        if (!date || date > today) continue;
-        const key = marketIdentity(row);
-        const old = latest.get(key);
-        if (!old || date > old.date) {
-          latest.set(key, {
-            commodity: row.commodity_name, category: row.commodity_group ?? null, market: row.market_name,
-            variety: row.variety ?? null, grade: row.grade ?? null, date,
-            min: convert(row.min_quintal), modal: convert(row.modal_quintal), max: convert(row.max_quintal),
-          });
-        }
-      }
-
-      return send(res, 200, {
-        rows: [...latest.values()],
-        role,
-        fetchedAt: sync?.completed_at ?? null,
-      });
+      const rows = records.map(r => ({
+        commodity: r.commodity, market: r.market, variety: r.variety, grade: r.grade,
+        date: r.date, min: convert(r.min_price), modal: convert(r.modal_price), max: convert(r.max_price),
+      }));
+      return send(res, 200, { rows, role, fetchedAt: new Date().toISOString() });
     }
 
     if (url.pathname !== '/api/gurgaon') {

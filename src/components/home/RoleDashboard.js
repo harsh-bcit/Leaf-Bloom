@@ -162,7 +162,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
       <View style={styles.chipRow}>
         {suggestions.map(it => (
           <Pressable key={it.id} onPress={() => add(it.id)} style={({ hovered }) => [styles.chip, hovered && styles.chipHover]}>
-            <Text style={styles.chipTxt}>+ {lang === 'hi' ? it.hi : it.en}</Text>
+            <Text style={styles.chipTxt}>+ {lang === 'hi' ? it.hi : it.en} · {[it.market, it.variety, it.grade].filter(Boolean).join(' · ')}</Text>
           </Pressable>
         ))}
         {suggestions.length === 0 && <Text style={styles.empty}>{q ? 'No match.' : 'Everything is added.'}</Text>}
@@ -178,6 +178,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect }) {
             <View key={l.id} style={styles.line}>
               <View style={{ flex: 1, minWidth: 110 }}>
                 <Text style={styles.lineName} numberOfLines={1}>{lang === 'hi' ? l.it.hi : l.it.en}</Text>
+                <Text style={styles.lineMeta}>{[l.it.market, l.it.variety, l.it.grade].filter(Boolean).join(' · ')}</Text>
                 <Text style={styles.lineMeta}>
                   {unit === 'qtl' ? `₹${Math.round(l.it.price * 100).toLocaleString('en-IN')}/qtl` : `${amount(l.it.price, l.it.symbol)}/kg`}
                 </Text>

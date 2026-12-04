@@ -24,7 +24,7 @@ export default function LivePage({ accessToken }) {
         .then(body => {
           if (!signal.aborted) setFeed({ rows: body.rows, role: body.role, fetchedAt: body.fetchedAt, error: null });
         })
-        .catch(error => { if (!signal.aborted) setFeed(prev => ({ ...prev, error: error.message })); });
+        .catch(error => { if (!signal.aborted) setFeed({ rows: null, role: null, error: error.message }); });
     };
     load();
     const timer = setInterval(load, 5 * 60 * 1000);
@@ -59,7 +59,7 @@ export default function LivePage({ accessToken }) {
           <Text style={styles.h1}>Live prices</Text>
           <View style={styles.titleRule} />
           <Text style={styles.sub}>
-            Latest available mandi-wise prices stored in Supabase. Original source: Data.gov.in.
+            Today's Gurgaon mandi prices from Data.gov.in.
             {feed.role === 'owner' && ' Each row shows its actual reported date.'}
           </Text>
           {feed.role && (
@@ -83,7 +83,7 @@ export default function LivePage({ accessToken }) {
 
           {feed.error && <Text style={styles.error}>{feed.rows ? 'Could not refresh: ' + feed.error : feed.error}</Text>}
           {!feed.rows && !feed.error && <Text style={styles.note}>Loading live prices…</Text>}
-          {feed.rows && !rows.length && !feed.error && <Text style={styles.note}>No prices to show for this selection.</Text>}
+          {feed.rows && !rows.length && !feed.error && <Text style={styles.note}>{feed.rows.length ? 'No prices to show for this selection.' : 'Data.gov.in has returned no Gurgaon prices for today.'}</Text>}
 
           {rows.length > 0 && (
             <View style={styles.card}>

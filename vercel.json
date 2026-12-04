@@ -9,6 +9,26 @@
     {
       "source": "/live",
       "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/retailer",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/retailer/cart",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/retailer/orders",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/retailer/checkout",
+      "destination": "/index.html"
     }
   ],
   "functions": {

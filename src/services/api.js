@@ -17,7 +17,6 @@ const labels = {
   'long melon(kakri)': ['ककड़ी'], 'ridgeguard(tori)': ['तोरई'], 'mango(raw-ripe)': ['आम (कच्चा/पका)']
 };
 
-// The board is district-level: one card per vegetable, showing its latest available Gurgaon district-average price.
 export const RANGES = [{ key: '7D', days: 7 }, { key: '30D', days: 30 }, { key: '90D', days: 90 }, { key: '6M', days: 180 }];
 
 export async function fetchPrices(path, signal, accessToken) {
@@ -34,87 +33,44 @@ export async function fetchPrices(path, signal, accessToken) {
 
 const parseDay = (iso) => new Date(iso + 'T12:00:00');
 
-// One item per vegetable. The price is the newest stored record; its date is kept for the graph but not shown on the board.
 export function makeItems(commodities = []) {
   const items = [];
-
-  const validSeries = records =>
-    (records || [])
-      .filter(r =>
-        Number.isFinite(r.modal) &&
-        r.modal > 0 &&
-        r.date
-      )
-      .sort((a, b) => a.date.localeCompare(b.date));
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const validSeries = records => (records || [])
+    .filter(r => Number.isFinite(r.modal) && r.modal > 0 && r.date && r.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   for (const c of commodities) {
     const districtSeries = validSeries(c.series);
-    const liveSeries = validSeries(c.liveSeries);
-
-    const districtLatest =
-      districtSeries[districtSeries.length - 1];
-
-    const liveLatest =
-      liveSeries[liveSeries.length - 1];
-
-    // Use the latest available reported price.
-    const useLive = Boolean(
-      liveLatest &&
-      (
-        !districtLatest ||
-        liveLatest.date >= districtLatest.date
-      )
-    );
-
-    const series = useLive
-      ? liveSeries
-      : districtSeries;
-
-    if (!series.length) continue;
-
-    const latest = series[series.length - 1];
-
-    const prev = series.length > 1
-      ? series[series.length - 2]
-      : null;
-
-    const changePct = prev && prev.modal > 0
-      ? ((latest.modal - prev.modal) / prev.modal) * 100
-      : null;
-
     const [translation, alias] = labels[c.key] || [];
+    function addItem(id, series, liveSeries) {
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      items.push({
+        id, key: c.key, series, districtSeries, liveSeries,
+        en: c.commodity, hi: translation || c.commodity, alias: alias || '',
+        category: c.group?.trim() || 'Uncategorized',
+        symbol: '₹', unit: '/kg', price: latest.modal, latest,
+        changePct: prev ? ((latest.modal - prev.modal) / prev.modal) * 100 : null,
+        market: latest.market || 'Gurgaon District', variety: latest.variety || '',
+        grade: latest.grade || '', source: latest.source, isToday: latest.date === today,
+      });
+    }
 
-    items.push({
-      id: c.key,
-      key: c.key,
-
-      series,
-      districtSeries,
-      liveSeries,
-
-      en: c.commodity,
-      hi: translation || c.commodity,
-      alias: alias || '',
-
-      category: c.group?.trim() || 'Uncategorized',
-
-      symbol: '₹',
-      unit: '/kg',
-
-      price: latest.modal,
-      changePct,
-      latest,
-
-      market: latest.market || 'Gurgaon District',
-      variety: latest.variety || '',
-      grade: latest.grade || '',
-      source: latest.source,
-    });
+    let latestMarketDate = '';
+    for (const group of c.marketSeries || []) {
+      const series = validSeries(group.series);
+      if (!series.length) continue;
+      addItem('market:' + group.id, series, series);
+      const date = series[series.length - 1].date;
+      if (date > latestMarketDate) latestMarketDate = date;
+    }
+    if (districtSeries.length && districtSeries[districtSeries.length - 1].date > latestMarketDate) {
+      addItem(c.key, districtSeries, []);
+    }
   }
-
-  return items.sort((a, b) =>
-    a.en.localeCompare(b.en)
-  );
+  return items.sort((a, b) => a.en.localeCompare(b.en) || a.market.localeCompare(b.market)
+    || a.variety.localeCompare(b.variety) || a.grade.localeCompare(b.grade));
 }
 
 // The last `days` calendar days of real records, counted back from the newest record. Missing dates stay missing.
