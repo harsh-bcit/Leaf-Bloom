@@ -1,0 +1,1 @@
+Shared Supabase project for both apps. No database migrations or Edge Function sources were present in the active checkout. The application split does not change deployed database objects, policies, functions or schedules.

@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Leaf & Bloom Retailer",
+    "slug": "leaf-bloom-retailer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./public/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": ""
+    }
+  }
+}

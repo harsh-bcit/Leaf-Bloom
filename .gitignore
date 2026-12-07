@@ -8,3 +8,5 @@ old
 data
 old version
 v5
+supabase/imports
+.playwright-mcp

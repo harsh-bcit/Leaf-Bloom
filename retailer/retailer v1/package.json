@@ -1,0 +1,24 @@
+{
+  "name": "leaf-bloom-retailer",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node node_modules/expo/bin/cli start --web --port 8082",
+    "web": "node node_modules/expo/bin/cli start --web --port 8082",
+    "build": "node node_modules/expo/bin/cli export --platform web"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
+    "@supabase/supabase-js": "^2.120.0",
+    "country-state-city": "^3.2.1",
+    "expo": "^54.0.38",
+    "expo-linear-gradient": "~15.0.8",
+    "india-state-district": "^1.0.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-native": "^0.81.5",
+    "react-native-svg": "15.12.1",
+    "react-native-web": "^0.21.4"
+  }
+}

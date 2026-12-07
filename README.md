@@ -1,65 +1,40 @@
 # Leaf & Bloom
 
-Gurgaon Mandi Price Tracking Platform.
+The repository contains two independently buildable Expo web apps connected to the same Supabase project.
 
-## Technology Stack
+| Vercel project | Root directory | Build command | Output |
+| --- | --- | --- | --- |
+| leaf-bloom-mandi | mandi | npm run build | dist |
+| leaf-bloom-retailer | retailer | npm run build | dist |
 
-- Expo / React Native Web
-- Node.js backend
-- Supabase PostgreSQL
-- Supabase Authentication
-- Supabase Edge Functions
-- Supabase Cron
-- Data.gov.in and Agmarknet
+## Local development
 
-## Local Development
+Run the following in separate PowerShell terminals from the repository root.
 
-npm install
-npm run web
+~~~powershell
+cd mandi
+npm.cmd ci
+npm.cmd run web
+~~~
 
-## Production Build
+~~~powershell
+cd retailer
+npm.cmd ci
+npm.cmd run web
+~~~
 
-npm run build
+Open the Mandi board at http://localhost:8081 and the public grocery shop at http://localhost:8082. Both servers must be running for local shopping. Build either app with npm.cmd run build inside its directory.
 
-## Data Sources
+## Applications
 
-Historical district prices are imported from
-official Agmarknet CSV reports.
+Mandi owns prices, graphs, merchant and owner screens, admin, and the backend API. Its public board uses government prices. Retailer shows consumer prices even before login. The shop forwards only catalog and order requests to Mandi. The backend rechecks consumer identity and prices when an order is submitted. Order history and tracking continue to use the existing Supabase permissions.
 
-Live market prices are fetched from Data.gov.in
-every 30 minutes using Supabase Edge Functions.
+Guests can browse and search. Adding a product prompts consumer login and resumes checkout with the selected product. No order is placed until the consumer explicitly confirms it. Carts are scoped to the signed-in user. Sessions are separate on the two web origins.
 
-## Pricing
+## Configuration and release
 
-Guest: Original government modal price.
-Merchant: Government price + merchant markup.
-Consumer: Government price + consumer markup.
-Owner: All three prices and pricing controls.
+Import the same GitHub repository twice using the project settings above. Both roots have their own lockfile and Vercel configuration. Release Mandi before Retailer so the catalog endpoint exists. If the assigned production domains differ from the names above, update the retailer API rewrites and Mandi legacy retailer redirect in their respective vercel.json files. Set EXPO_PUBLIC_RETAILER_URL on Mandi for its in-app redirect. Retailer preview deployments use the configured Mandi destination too. Point preview rewrites at a staging backend if production orders are undesirable.
 
-## Price Calculation
+Configure EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY on both projects for the same Supabase project. Only Mandi needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and DATAGOV_API_KEY. Never put service-role or government API keys in EXPO_PUBLIC variables. Both local .env files are ignored by Git.
 
-Original modal prices are stored in INR/quintal
-and converted to INR/kg by dividing by 100.
-
-Monthly averages use available daily prices.
-Arrival quantity is not used for calculations.
-
-District and mandi-level price histories are
-maintained separately.
-
-## Synchronization
-
-Automatic synchronization runs every 30 minutes.
-
-The Owner can also trigger manual synchronization
-without resetting the automatic schedule.
-
-Synchronization history is stored in Supabase.
-
-## Deployment
-
-Frontend and backend are deployed on Vercel.
-Database and scheduled synchronization run on
-Supabase.
-
-No local price files or Redis storage are required.
+Allow the retailer origin and local development URL in Supabase Auth redirect settings for email confirmation and password resets. Keep existing database policies, users, roles, orders and scheduled Edge Functions in the same project.
