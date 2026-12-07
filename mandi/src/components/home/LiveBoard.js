@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import { colors, font, shadow, MAX_W } from '../../theme';
+import { colors, font, fontDisplay, shadow, MAX_W } from '../../theme';
 import { amount, clock, dayMon, pct } from '../../utils/format';
 import Sparkline from '../common/Sparkline';
 import { LeafShape } from '../common/Icons';
@@ -322,14 +322,14 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', marginHorizontal: 'auto', paddingHorizontal: 12, paddingBottom: 24, paddingTop: 34, overflow: 'hidden' },
+  wrap: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', marginHorizontal: 'auto', paddingHorizontal: 12, paddingBottom: 24, paddingTop: 40, overflow: 'hidden' },
   headRow: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
     paddingHorizontal: 4, marginBottom: 18, gap: 12, maxWidth: '100%',
   },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.6, color: colors.green500, fontFamily: font.family },
-  h2: { fontSize: 32, fontWeight: '800', color: colors.forest800, letterSpacing: -0.9, marginTop: 6, fontFamily: font.family },
+  h2: { fontSize: 38, fontWeight: '600', color: colors.forest800, letterSpacing: -0.9, marginTop: 6, fontFamily: fontDisplay.family },
   titleRule: { width: 54, height: 4, borderRadius: 2, marginTop: 10, backgroundColor: colors.pink },
   updatedPill: {
     flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%', flexShrink: 1,
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
   secTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   secIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   secDot: { width: 14, height: 14, borderRadius: 7 },
-  secTitle: { fontSize: 21, fontWeight: '800', color: colors.ink, letterSpacing: -0.4, fontFamily: font.family },
+  secTitle: { fontSize: 24, fontWeight: '600', color: colors.ink, letterSpacing: -0.4, fontFamily: fontDisplay.family },
   secSub: { fontSize: 12, color: colors.muted, marginTop: 1, fontFamily: font.family },
   secCountPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
   secCountTxt: { fontSize: 11.5, fontWeight: '800', fontFamily: font.family },

@@ -36,10 +36,23 @@ export const font = {
   family: 'Inter, "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 };
 
-export const shadow = {
-  card: '0 1px 2px rgba(12,76,0,0.06), 0 6px 18px rgba(12,76,0,0.07)',
-  lift: '0 2px 4px rgba(12,76,0,0.08), 0 12px 28px rgba(12,76,0,0.14)',
-  search: '0 10px 30px rgba(0,0,0,0.25)',
+// Serif display face for headlines (loaded in public/index.html, falls back to Georgia).
+export const fontDisplay = {
+  family: '"Fraunces", Georgia, "Noto Serif Devanagari", "Times New Roman", serif',
 };
+
+export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 };
+
+export const shadow = {
+  card: '0 1px 2px rgba(12,76,0,0.05), 0 8px 24px rgba(12,76,0,0.06)',
+  lift: '0 2px 4px rgba(12,76,0,0.08), 0 16px 34px rgba(12,76,0,0.14)',
+  search: '0 12px 36px rgba(0,0,0,0.28)',
+  nav: '0 1px 0 rgba(255,255,255,0.06) inset, 0 10px 30px rgba(4,30,0,0.28)',
+  pop: '0 4px 8px rgba(7,47,0,0.08), 0 22px 48px rgba(7,47,0,0.24)',
+  dock: '0 -6px 24px rgba(7,47,0,0.16)',
+};
+
+// Height reserved for the mobile bottom tab bar.
+export const DOCK_H = 64;
 
 export const MAX_W = 1180;

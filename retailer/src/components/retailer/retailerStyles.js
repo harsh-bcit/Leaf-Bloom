@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, font, shadow, MAX_W } from '../../theme';
+import { colors, font, fontDisplay, shadow, MAX_W } from '../../theme';
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
@@ -31,7 +31,7 @@ export const styles = StyleSheet.create({
   hero: { position: 'relative', width: '100%' },
   heroInner: {
     width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16,
-    paddingTop: 18, paddingBottom: 22, alignItems: 'center',
+    paddingTop: 40, paddingBottom: 34, alignItems: 'center',
   },
   eyebrow: {
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.1)',
@@ -43,8 +43,8 @@ export const styles = StyleSheet.create({
   trustText: { color: colors.mintOnDark, fontSize: 11.5, fontWeight: '700', fontFamily: font.family },
   eyebrowText: { color: colors.mintOnDark, fontSize: 11, fontWeight: '800', letterSpacing: 1.4, fontFamily: font.family },
   heroTitle: {
-    color: '#fff', fontSize: 42, fontWeight: '800', letterSpacing: -1, marginTop: 16,
-    textAlign: 'center', fontFamily: font.family,
+    color: '#fff', fontSize: 46, fontWeight: '600', letterSpacing: -1.1, marginTop: 16,
+    textAlign: 'center', fontFamily: fontDisplay.family,
   },
   
   searchBox: {
@@ -82,7 +82,7 @@ export const styles = StyleSheet.create({
   toggleText: { color: colors.forest800, fontWeight: '700', fontSize: 12, fontFamily: font.family },
 
   sectionTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4, fontFamily: font.family },
-  pageTitle: { color: colors.forest800, fontSize: 32, fontWeight: '800', letterSpacing: -0.6, fontFamily: font.family },
+  pageTitle: { color: colors.forest800, fontSize: 34, fontWeight: '600', letterSpacing: -0.6, fontFamily: fontDisplay.family },
 
   // products
   productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' },

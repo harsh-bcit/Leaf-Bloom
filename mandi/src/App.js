@@ -1,10 +1,10 @@
 import HistoryAudit from './components/common/HistoryAudit';
 import Skeleton, { Reveal } from './components/common/Skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, Text, StatusBar, StyleSheet } from 'react-native';
-import { colors } from './theme';
+import { Pressable, ScrollView, View, Text, StatusBar, StyleSheet, useWindowDimensions } from 'react-native';
+import { colors, font, shadow } from './theme';
 import { fetchPrices, makeItems } from './services/api';
-import Header from './components/common/Header';
+import AppShell from './components/common/AppShell';
 import Hero from './components/home/Hero';
 import OwnerPricing from './components/home/OwnerPricing';
 import OwnerOrders from './components/home/OwnerOrders';
@@ -17,6 +17,8 @@ import LivePage from './components/market/LivePage';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthModal from './components/auth/AuthModal';
 import AdminDashboard from './components/admin/AdminDashboard';
+import { ArrowUpIcon } from './components/common/Icons';
+import { navFor, useRoute } from './navigation';
 
 import { initWebTranslate, setWebLanguage, getSavedWebLanguage } from './utils/translate';
 
@@ -37,11 +39,23 @@ function AppContent() {
     roleError,
     accessToken
   } = useAuth();
+  const [path, navigate] = useRoute();
+  const [lang, setLang] = useState(getSavedWebLanguage);
+  const [authOpen, setAuthOpen] = useState(false);
+
+  useEffect(() => {
+    initWebTranslate();
+  }, []);
+
+  const changeLang = useCallback((nextLang) => {
+    setLang(nextLang);
+    setWebLanguage(nextLang);
+  }, []);
+
   if (loading || roleLoading) return <View style={styles.root}><View style={{ backgroundColor: colors.forest800, padding: 16 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Leaf &amp; Bloom</Text></View><Skeleton type="dashboard" /></View>;
   if (user && (roleError || !role || !accessToken)) {
     return <Text>Unable to verify account permissions.</Text>;
   }
-  const path = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : '';
   if (role === 'admin' && user && accessToken) {
     return <AdminDashboard key={user.id} />;
   }
@@ -64,30 +78,40 @@ function AppContent() {
     return <WholesaleAccessDenied />;
   }
   const accountKey = `${user?.id || 'guest'}:${role || 'consumer'}`;
-  return path === '/live'
-    ? <LivePage key={accountKey} accessToken={accessToken} />
-    : <Home key={accountKey} accessToken={accessToken} />;
+  const shared = { accessToken, lang, setLang: changeLang, navigate, onOpenAuth: () => setAuthOpen(true) };
+  return (
+    <>
+      {path === '/live'
+        ? <LivePage key={accountKey} {...shared} />
+        : <Home key={accountKey} {...shared} />}
+      <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
+    </>
+  );
 }
 
-function Home({ accessToken }) {
+// Heading shown in the welcome card for each owner section.
+const OWNER_SECTIONS = {
+  Dashboard: { title: 'Owner dashboard', intro: 'Review government prices, manage pricing settings and refresh mandi data.' },
+  'Live Board': { title: 'Live mandi board', intro: 'Every price is shown with your government, merchant and consumer rates side by side.' },
+  Orders: { title: 'Retail orders', intro: 'Confirm, pack and dispatch consumer orders as they come in.' },
+};
+const OWNER_TAB_BY_KEY = { dashboard: 'Dashboard', board: 'Live Board', orders: 'Orders' };
+const KEY_BY_OWNER_TAB = { Dashboard: 'dashboard', 'Live Board': 'board', Orders: 'orders' };
+
+function Home({ accessToken, lang, setLang, navigate, onOpenAuth }) {
   const { user, role } = useAuth();
-  const [ownerTab, setOwnerTab] = useState('Dashboard');
+  const { width } = useWindowDimensions();
+  const phone = width < 900;
+  const [ownerTab, setOwnerTab] = useState(() => {
+    const tab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
+    return OWNER_TAB_BY_KEY[tab] || 'Dashboard';
+  });
   const isOwner = role === 'owner';
   const boardOpen = !isOwner || ownerTab === 'Live Board';
-  const [lang, setLang] = useState(getSavedWebLanguage);
   const [selectedId, setSelectedId] = useState(null);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [showTop, setShowTop] = useState(false);
   const [feed, setFeed] = useState({ commodities: [], pending: true, status: 'Loading Gurgaon prices…', hasError: false, dataSource: 'none' });
   const [refreshVersion, setRefreshVersion] = useState(0);
-
-  useEffect(() => {
-    initWebTranslate();
-  }, []);
-
-  const changeLang = useCallback((nextLang) => {
-    setLang(nextLang);
-    setWebLanguage(nextLang);
-  }, []);
 
   // Re-check the API every 5 minutes so a newly stored price appears on the board without a page reload.
   useEffect(() => {
@@ -123,43 +147,60 @@ function Home({ accessToken }) {
   const items = useMemo(() => makeItems(feed.commodities), [feed.commodities]);
   const scroller = useRef(null);
   const detailY = useRef(0);
+  const dashY = useRef(0);
+
+  const scrollTo = useCallback((y) => {
+    scroller.current && scroller.current.scrollTo({ y: Math.max(y, 0), animated: true });
+  }, []);
 
   const select = useCallback((id) => {
     if (isOwner) setOwnerTab('Live Board');
     setSelectedId(id);
     // wait for the detail section to lay out, then bring it into view
-    setTimeout(() => scroller.current && scroller.current.scrollTo({ y: Math.max(detailY.current - 96, 0), animated: true }), 80);
-  }, [isOwner]);
+    setTimeout(() => scrollTo(detailY.current - 24), 120);
+  }, [isOwner, scrollTo]);
 
   const home = useCallback(() => {
     setSelectedId(null);
-    scroller.current && scroller.current.scrollTo({ y: 0, animated: true });
+    scrollTo(0);
+  }, [scrollTo]);
+
+  const nav = useMemo(() => navFor(isOwner ? 'owner' : role), [isOwner, role]);
+  const activeKey = isOwner ? KEY_BY_OWNER_TAB[ownerTab] : 'rates';
+
+  const onNavigate = useCallback((key) => {
+    if (key === 'table') return navigate('/live');
+    if (OWNER_TAB_BY_KEY[key]) {
+      setOwnerTab(OWNER_TAB_BY_KEY[key]);
+      setSelectedId(null);
+      return scrollTo(0);
+    }
+    if (key === 'estimator') return scrollTo(dashY.current - 16);
+    return home();
+  }, [navigate, scrollTo, home]);
+
+  const onScroll = useCallback((e) => {
+    const past = e.nativeEvent.contentOffset.y > 700;
+    setShowTop(prev => (prev === past ? prev : past));
   }, []);
 
   const item = items.find(quote => quote.id === selectedId);
+  const section = isOwner ? OWNER_SECTIONS[ownerTab] : null;
 
   return (
-    <View style={styles.root}>
+    <AppShell
+      nav={nav} activeKey={activeKey} onNavigate={onNavigate} items={items} feed={feed} lang={lang} setLang={setLang}
+      onSelect={select} onHome={() => { setOwnerTab('Dashboard'); home(); }} onOpenAuth={onOpenAuth}
+    >
       <StatusBar barStyle="light-content" />
-      <ScrollView ref={scroller} stickyHeaderIndices={[0]} contentContainerStyle={{ backgroundColor: colors.page }} keyboardShouldPersistTaps="handled">
-        <Header items={items} feed={feed} lang={lang} setLang={changeLang} onSelect={select} onHome={() => { setOwnerTab('Dashboard'); home(); }} onOpenAuth={() => setAuthOpen(true)} />
-        <AuthModal visible={authOpen} onClose={() => setAuthOpen(false)} />
-        <Hero loading={feed.pending} items={items} lang={lang} onSelect={select} selectedId={selectedId} />
+      <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={64} contentContainerStyle={{ backgroundColor: colors.page }} keyboardShouldPersistTaps="handled">
+        {!(isOwner && ownerTab === 'Orders') && (
+          <Hero loading={feed.pending} items={items} lang={lang} onSelect={select} selectedId={selectedId} />
+        )}
         {(isOwner || ['merchant', 'consumer'].includes(feed.role)) && (
-          <RoleDashboard role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select}>
-            {isOwner && (
-              <View accessibilityRole="tablist" style={styles.tabs}>
-                {[['Dashboard', '⊞'], ['Live Board', '▥'], ['Orders', '≡']].map(([tab, icon]) => (
-                  <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: ownerTab === tab }}
-                    onPress={() => { setOwnerTab(tab); setSelectedId(null); }}
-                    style={[styles.tab, ownerTab === tab && styles.activeTab]}>
-                    <Text style={[styles.tabText, ownerTab === tab && styles.activeTabText]}>{icon}  {tab}</Text>
-                    {tab === 'Live Board' && <View style={styles.liveDot} />}
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </RoleDashboard>
+          <View onLayout={(e) => (dashY.current = e.nativeEvent.layout.y)}>
+            <RoleDashboard role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select} section={section} />
+          </View>
         )}
         <View style={isOwner && ownerTab !== 'Dashboard' ? styles.hidden : undefined}>
           {feed.role === 'owner' && feed.pricingSettings && (
@@ -184,29 +225,33 @@ function Home({ accessToken }) {
         )}
         {feed.pending && <Skeleton type={boardOpen ? 'price' : 'dashboard'} />}
         {boardOpen && !feed.pending && <Reveal><LiveBoard items={items} feed={feed} lang={lang} onSelect={select} selectedId={selectedId} /></Reveal>}
-        <Footer />
+        <Footer nav={nav} onNavigate={onNavigate} onOpenAuth={onOpenAuth} signedIn={Boolean(user)} />
       </ScrollView>
-    </View>
+      {showTop && (
+        <Pressable onPress={() => scrollTo(0)} accessibilityRole="button" accessibilityLabel="Back to top"
+          style={({ hovered }) => [styles.top, phone && { right: 14, bottom: 14 }, hovered && { backgroundColor: colors.forest900 }]}>
+          <ArrowUpIcon size={18} color="#fff" />
+        </Pressable>
+      )}
+    </AppShell>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
-  tabs: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 32, padding: 4 },
-  tab: { flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 12, minHeight: 40, borderRadius: 24 },
-  activeTab: { backgroundColor: colors.forest800 },
-  tabText: { fontSize: 13, color: colors.forest800, fontWeight: '700' },
-  activeTabText: { color: '#fff' },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lime },
   hidden: { display: 'none' },
+  top: {
+    position: 'absolute', right: 24, bottom: 24, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.forest800,
+    alignItems: 'center', justifyContent: 'center', boxShadow: shadow.lift, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
 });
 
 function WholesaleAccessDenied() {
   const { signOut } = useAuth();
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.page }}>
-      <Text style={{ fontSize: 24, fontWeight: '700', marginBottom: 12 }}>Wholesale Platform</Text>
-      <Text style={{ textAlign: 'center' }}>
+      <Text style={{ fontSize: 24, fontWeight: '700', marginBottom: 12, fontFamily: font.family }}>Wholesale Platform</Text>
+      <Text style={{ textAlign: 'center', fontFamily: font.family }}>
         This platform is for merchants and authorized staff. Consumer accounts should use the retail platform.
       </Text>
       <Pressable accessibilityRole="button" onPress={async () => {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, font } from '../../theme';
+import { colors, font, fontDisplay } from '../../theme';
 import { LeafShape, BloomShape } from '../common/Icons';
 
 export function WelcomeCard({ badge, label, title, intro, name, children }) {
@@ -27,12 +27,12 @@ export function WelcomeCard({ badge, label, title, intro, name, children }) {
 }
 
 const styles = StyleSheet.create({
-  welcome: { borderRadius: 24, padding: 24, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.28)', backgroundColor: colors.forest800 },
+  welcome: { borderRadius: 26, padding: 26, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.28)', backgroundColor: colors.forest800 },
   welcomeTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   roleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   roleBadgeTxt: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, fontFamily: font.family },
   hello: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontWeight: '600', fontFamily: font.family, flexShrink: 1 },
-  welcomeTitle: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginTop: 12, fontFamily: font.family },
+  welcomeTitle: { color: '#fff', fontSize: 30, fontWeight: '600', letterSpacing: -0.6, marginTop: 12, fontFamily: fontDisplay.family },
   welcomeSub: { color: 'rgba(255,255,255,0.82)', fontSize: 14.5, lineHeight: 22, marginTop: 6, maxWidth: 560, fontFamily: font.family },
 });

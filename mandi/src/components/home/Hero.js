@@ -1,8 +1,8 @@
 import Skeleton, { Reveal } from '../common/Skeleton';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, Animated, StyleSheet, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, Animated, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, font, shadow, MAX_W } from '../../theme';
+import { colors, font, fontDisplay, shadow, MAX_W } from '../../theme';
 import { SearchIcon, MicIcon, CloseIcon, LeafShape, BloomShape } from '../common/Icons';
 
 function Highlight({ text, q, style, hlStyle }) {
@@ -18,6 +18,7 @@ function Highlight({ text, q, style, hlStyle }) {
 }
 
 export default function Hero({ items, lang, onSelect, selectedId, children, loading }) {
+  const narrow = useWindowDimensions().width < 560;
   const [q, setQ] = useState('');
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -150,11 +151,11 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
       <View style={styles.inner}>
         <View style={styles.eyebrowPill}>
           <View style={styles.eyebrowDot} />
-          <Text style={styles.eyebrow}>GURGAON DISTRICT MANDI · DAILY MARKET INTELLIGENCE</Text>
+          <Text style={styles.eyebrow}>{narrow ? 'GURGAON DISTRICT MANDI' : 'GURGAON DISTRICT MANDI · DAILY MARKET INTELLIGENCE'}</Text>
         </View>
 
-        <Text style={styles.title}>
-          Fresh Mandi Rates, <Text style={{ color: colors.mintOnDark }}>Updated Daily.</Text>
+        <Text style={[styles.title, narrow && { fontSize: 34, lineHeight: 40 }]}>
+          Fresh mandi rates, <Text style={{ color: colors.mintOnDark, fontStyle: 'italic' }}>updated daily.</Text>
         </Text>
         <Text style={styles.sub}>
           Track verified wholesale fruit &amp; vegetable prices across Gurgaon in English or हिंदी — compare trends before you buy or sell.
@@ -225,7 +226,7 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
           <Reveal style={{ width: '100%' }}>
             <View style={styles.chips}>
               <Text style={styles.trendingLabel}>Popular:</Text>
-              {items.slice(0, 6).map(it => {
+              {items.filter((it, i, all) => all.findIndex(o => o.key === it.key) === i).slice(0, 6).map(it => {
                 const id = it.id;
                 return (
                   <Pressable
@@ -241,13 +242,13 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
 
             {/* Live Market Pulse Cards */}
             <View style={styles.pulseGrid}>
-              <View style={styles.pulseCard}>
+              {!narrow && <View style={styles.pulseCard}>
                 <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
                 <Text style={styles.pulseVal}>
                   {new Set(items.map(i => i.key)).size} Commodities
                 </Text>
                 <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
-              </View>
+              </View>}
 
               {marketHighlights.gainer && (
                 <Pressable onPress={() => pick(marketHighlights.gainer)} style={styles.pulseCard}>
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
   hero: { zIndex: 5, position: 'relative' },
   inner: {
     width: '100%', maxWidth: 840, alignSelf: 'center', alignItems: 'center',
-    paddingHorizontal: 16, paddingTop: 44, paddingBottom: 44,
+    paddingHorizontal: 16, paddingTop: 52, paddingBottom: 48,
   },
   eyebrowPill: {
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.1)',
@@ -293,12 +294,12 @@ const styles = StyleSheet.create({
   },
   eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
   eyebrow: { color: colors.cream, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, fontFamily: font.family, textAlign: 'center' },
-  title: { color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1, marginTop: 16, textAlign: 'center', fontFamily: font.family },
+  title: { color: '#fff', fontSize: 48, fontWeight: '600', letterSpacing: -1.2, lineHeight: 54, marginTop: 18, textAlign: 'center', fontFamily: fontDisplay.family },
   sub: { color: 'rgba(255,255,255,0.82)', fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 12, maxWidth: 520, fontFamily: font.family },
-  searchWrap: { width: '100%', marginTop: 30, zIndex: 40 },
+  searchWrap: { width: '100%', marginTop: 28, zIndex: 40 },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 40,
-    paddingLeft: 18, paddingRight: 7, height: 62, boxShadow: shadow.search, borderWidth: 2, borderColor: 'transparent',
+    paddingLeft: 18, paddingRight: 7, height: 64, boxShadow: shadow.search, borderWidth: 2, borderColor: 'transparent',
   },
   searchFocus: { borderColor: colors.orange },
   input: { flex: 1, fontSize: 17, color: colors.ink, height: '100%', fontFamily: font.family, minWidth: 0 },
@@ -330,10 +331,10 @@ const styles = StyleSheet.create({
   chipTxt: { color: '#fff', fontSize: 13, fontWeight: '600', fontFamily: font.family },
   pulseGrid: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12,
-    width: '100%', marginTop: 30,
+    width: '100%', marginTop: 28,
   },
   pulseCard: {
-    flex: 1, minWidth: 200, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16,
+    flex: 1, minWidth: 150, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16,
     paddingHorizontal: 16, paddingVertical: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)',
   },
   pulseLabel: { color: 'rgba(255,255,255,0.65)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, fontFamily: font.family },

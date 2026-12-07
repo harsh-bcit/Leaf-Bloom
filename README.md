@@ -29,7 +29,7 @@ Open the Mandi board at http://localhost:8081 and the public grocery shop at htt
 
 Mandi owns prices, graphs, merchant and owner screens, admin, and the backend API. Its public board uses government prices. Retailer shows consumer prices even before login. Retailer serves catalog and order requests on its own origin using the shared Mandi backend source. The backend rechecks consumer identity and prices when an order is submitted. Order history and tracking continue to use the existing Supabase permissions.
 
-Guests can browse and search. Adding a product prompts consumer login and resumes checkout with the selected product. No order is placed until the consumer explicitly confirms it. Carts are scoped to the signed-in user. Sessions are separate on the two web origins.
+Guests can browse and search. Adding a product from the shop keeps the shopper on the catalog. Guests sign in first, then their selected product is added to their cart. No order is placed until the consumer explicitly confirms it. Carts are scoped to the signed-in user. Sessions are separate on the two web origins.
 
 ## Configuration and release
 

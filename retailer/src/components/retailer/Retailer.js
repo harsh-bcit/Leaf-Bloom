@@ -7,7 +7,7 @@ import {
 import { getStatesOfCountry } from 'country-state-city/lib/state';
 import { getAllStatesWithDistricts } from 'india-state-district';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, MAX_W } from '../../theme';
+import { colors, fontDisplay, MAX_W } from '../../theme';
 import { fetchPrices, makeItems } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../common/Icons';
@@ -15,7 +15,7 @@ import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../commo
 import { styles } from './retailerStyles';
 import { ProductCard, ActionButton, Quantity, MAX_QTY, money, productIcon } from './ProductCard';
 import CatalogFilters from './CatalogFilters';
-import { RetailNav } from './RetailNavigation';
+import RetailShell from '../common/RetailShell';
 import BillSummary from './BillSummary';
 import { WelcomeCard } from '../home/RoleDashboard';
 import ConsumerOrders from './ConsumerOrders';
@@ -318,14 +318,14 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
   const changeQty = useCallback((id, qty) => {
     if (submittingRef.current) return;
-    if (!user) { requestLogin({ screen: 'checkout', product: id }); return; }
+    if (!user) { requestLogin({ screen: 'shop', product: id }); return; }
     setReviewed(false);
     setCart(prev => {
       const next = { ...prev };
       if (qty <= 0) delete next[id]; else next[id] = Math.min(MAX_QTY, qty);
       return next;
     });
-  }, []);
+  }, [user, requestLogin]);
 
   useEffect(() => {
     if (!user || !intent || loading || error) return;
@@ -334,7 +334,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
       navigate('shop');
     } else {
       if (intent.product) setCart(prev => ({ ...prev, [intent.product]: Math.min(MAX_QTY, (prev[intent.product] || 0) + 1) }));
-      navigate(intent.screen);
+      navigate(intent.product ? 'shop' : intent.screen);
     }
     clearIntent();
   }, [user, intent, loading, error, productMap, clearIntent]);
@@ -668,31 +668,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   const firstName = (user?.user_metadata?.full_name || user?.email || '').split(/[ @]/)[0];
 
   return (
-    <View style={styles.root}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={[styles.headerInner, small && { paddingVertical: 8, paddingHorizontal: 12 }]}>
-          <Pressable style={styles.brand} onPress={() => navigate('shop')} accessibilityRole="link">
-            <View style={styles.logoBadge}>
-              <Image source={logo} style={styles.logo} resizeMode="contain" />
-            </View>
-            <View style={{ flexShrink: 1, minWidth: 0 }}>
-              <Text style={[styles.brandName, small && { fontSize: 17 }]} numberOfLines={1}>
-                Leaf <Text style={{ color: colors.pinkOnDark }}>&amp;</Text> Bloom
-              </Text>
-              {!small && <Text style={styles.brandSub}>FRESH GROCERY STORE</Text>}
-            </View>
-          </Pressable>
-
-          <View style={styles.headerActions}>
-            <Pressable style={styles.logoutBtn} onPress={user ? logout : () => requestLogin({screen: 'shop'})} accessibilityRole="button">
-              <UserIcon size={15} color="#fff" />
-              <Text style={styles.logoutText}>{!user ? 'Log in' : small ? 'Logout' : `${firstName} · Logout`}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
+    <RetailShell screen={screen} cartCount={cartLines.length} canCheckout={canCheckout} navigate={navigate} requestLogin={requestLogin} logout={logout}>
       <ScrollView
         key={screen}
         keyboardShouldPersistTaps="handled"
@@ -750,9 +726,13 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
         )}
         <View style={styles.container}>
-          <WelcomeCard badge={colors.green600} label="RETAILER" name={firstName} title="Retailer dashboard">
-            <RetailNav screen={screen} count={cartLines.length} navigate={navigate} canCheckout={canCheckout} />
-          </WelcomeCard>
+          {(screen === 'shop' || screen === 'orders') && (
+            <WelcomeCard
+              badge={colors.green600} label="RETAILER" name={firstName}
+              title={screen === 'orders' ? 'My orders' : 'Shop fresh today'}
+              intro={screen === 'orders' ? 'Track deliveries and reorder your favourites in one tap.' : 'Mandi-linked prices, packed and delivered to your door.'}
+            />
+          )}
           {screen === 'orders' && (
             <ConsumerOrders
               key={user.id}
@@ -851,10 +831,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                   width={productWidth}
                   listView={layout === 'list'}
                   quantity={cart[item.id] || 0}
-                  onChange={(id, qty) => {
-                    changeQty(id, qty);
-                    if (user && !cart[id] && qty > 0) navigate('checkout');
-                  }}
+                  onChange={changeQty}
                 />
               ))}
               {products.length > limit && (
@@ -1169,6 +1146,6 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
           </LinearGradient>
         </View>
       )}
-    </View>
+    </RetailShell>
   );
 }

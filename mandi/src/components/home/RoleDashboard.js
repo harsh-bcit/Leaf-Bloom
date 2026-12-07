@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, font, shadow, MAX_W } from '../../theme';
+import { colors, font, fontDisplay, shadow, MAX_W } from '../../theme';
 import { amount, pct } from '../../utils/format';
 import { LeafShape, BloomShape } from '../common/Icons';
 
@@ -96,7 +96,7 @@ export function WelcomeCard({ badge, label, title, intro, name, children }) {
   );
 }
 
-export default function RoleDashboard({ role, user, items, lang, onSelect, children }) {
+export default function RoleDashboard({ role, user, items, lang, onSelect, section, children }) {
   const cfg = ROLE[role];
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -138,7 +138,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect, child
   const remove = (id) => setBasket(prev => prev.filter(b => b.id !== id));
   const setQty = (id, qty) => setBasket(prev => prev.map(b => (b.id === id ? { ...b, qty: qty.replace(/[^0-9.]/g, '') } : b)));
 
-  const welcome = <WelcomeCard {...cfg} name={name}>{children}</WelcomeCard>;
+  const welcome = <WelcomeCard {...cfg} {...(section || {})} name={name}>{children}</WelcomeCard>;
 
   if (role === 'owner') return <View style={styles.outer}>{welcome}</View>;
 
@@ -249,13 +249,13 @@ export default function RoleDashboard({ role, user, items, lang, onSelect, child
 
 const styles = StyleSheet.create({
   outer: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 22 },
-  welcome: { borderRadius: 24, padding: 24, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.28)', backgroundColor: colors.forest800 },
+  welcome: { borderRadius: 26, padding: 26, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.28)', backgroundColor: colors.forest800 },
   welcomeTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   roleBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   roleBadgeTxt: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, fontFamily: font.family },
   hello: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontWeight: '600', fontFamily: font.family, flexShrink: 1 },
-  welcomeTitle: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.8, marginTop: 12, fontFamily: font.family },
+  welcomeTitle: { color: '#fff', fontSize: 30, fontWeight: '600', letterSpacing: -0.6, marginTop: 12, fontFamily: fontDisplay.family },
   welcomeSub: { color: 'rgba(255,255,255,0.82)', fontSize: 14.5, lineHeight: 22, marginTop: 6, maxWidth: 560, fontFamily: font.family },
 
   cols: { flexDirection: 'row', gap: 14, marginTop: 14, alignItems: 'flex-start' },
