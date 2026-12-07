@@ -241,8 +241,28 @@ const styles = StyleSheet.create({
 });
 
 function StoreLink({ path }) {
-  const base = process.env.EXPO_PUBLIC_RETAILER_URL || (__DEV__ ? 'http://localhost:8082' : 'https://leaf-bloom-retailer.vercel.app');
-  const dest = new URL(path.startsWith('/retailer/') ? path : '/', base).href;
-  useEffect(() => { window.location.replace(dest); }, [dest]);
-  return <Text>Opening the Leaf &amp; Bloom shop…</Text>;
+  const base =
+    process.env.EXPO_PUBLIC_RETAILER_URL ||
+    (__DEV__ ? 'http://localhost:8082' : null);
+
+  const dest = base
+    ? new URL(
+        path.startsWith('/retailer/') ? path : '/',
+        base
+      ).href
+    : null;
+
+  useEffect(() => {
+    if (dest) {
+      window.location.replace(dest);
+    }
+  }, [dest]);
+
+  return (
+    <Text>
+      {dest
+        ? 'Opening the Leaf & Bloom shop…'
+        : 'Retailer URL is not configured.'}
+    </Text>
+  );
 }
