@@ -35,8 +35,7 @@ function AppContent() {
     loading,
     roleLoading,
     roleError,
-    accessToken,
-    signOut
+    accessToken
   } = useAuth();
   if (loading || roleLoading) return <View style={styles.root}><View style={{ backgroundColor: colors.forest800, padding: 16 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Leaf &amp; Bloom</Text></View><Skeleton type="dashboard" /></View>;
   if (user && (roleError || !role || !accessToken)) {
@@ -61,46 +60,8 @@ function AppContent() {
       </View>
     );
   }
-  if (user && !['merchant', 'owner', 'admin'].includes(role)) {
-    return (
-      <View style={{
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 24,
-        gap: 16
-      }}>
-        <Text style={{
-          fontSize: 24,
-          fontWeight: '800',
-          color: colors.forest800
-        }}>
-          Access Denied
-        </Text>
-
-        <Text style={{
-          textAlign: 'center',
-          color: colors.muted
-        }}>
-          This application is for Merchants, Owners and Admins.
-          Please use the Leaf & Bloom Retailer application
-          with your Consumer account.
-        </Text>
-
-        <Pressable onPress={signOut}>
-          <Text style={{
-            color: colors.forest800,
-            fontWeight: '700'
-          }}>
-            Sign Out
-          </Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  if (path.startsWith('/retailer')) {
-    return <StoreLink path={path} />;
+  if ((user && !['merchant', 'owner', 'admin'].includes(role)) || path.startsWith('/retailer')) {
+    return <WholesaleAccessDenied />;
   }
   const accountKey = `${user?.id || 'guest'}:${role || 'consumer'}`;
   return path === '/live'
@@ -240,29 +201,20 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
 });
 
-function StoreLink({ path }) {
-  const base =
-    process.env.EXPO_PUBLIC_RETAILER_URL ||
-    (__DEV__ ? 'http://localhost:8082' : null);
-
-  const dest = base
-    ? new URL(
-        path.startsWith('/retailer/') ? path : '/',
-        base
-      ).href
-    : null;
-
-  useEffect(() => {
-    if (dest) {
-      window.location.replace(dest);
-    }
-  }, [dest]);
-
+function WholesaleAccessDenied() {
+  const { signOut } = useAuth();
   return (
-    <Text>
-      {dest
-        ? 'Opening the Leaf & Bloom shop…'
-        : 'Retailer URL is not configured.'}
-    </Text>
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.page }}>
+      <Text style={{ fontSize: 24, fontWeight: '700', marginBottom: 12 }}>Wholesale Platform</Text>
+      <Text style={{ textAlign: 'center' }}>
+        This platform is for merchants and authorized staff. Consumer accounts should use the retail platform.
+      </Text>
+      <Pressable accessibilityRole="button" onPress={async () => {
+        await signOut();
+        window.location.replace('/');
+      }} style={{ marginTop: 24, padding: 14, borderRadius: 12, backgroundColor: colors.forest800 }}>
+        <Text style={{ color: '#fff' }}>Return to Homepage</Text>
+      </Pressable>
+    </View>
   );
 }

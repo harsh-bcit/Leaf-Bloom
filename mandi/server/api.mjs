@@ -227,6 +227,9 @@ export async function gurgaonApi(req, res) {
 
   try {
     if (url.pathname === '/api/gurgaon/orders') {
+      if (role !== 'consumer') {
+        return send(res, 403, { error: 'Consumer access required.' });
+      }
 
       if (req.method !== 'POST') {
         return send(res, 405, {
