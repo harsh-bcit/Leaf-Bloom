@@ -9,10 +9,10 @@ const AuthContext = createContext({
   roleError: null,
   loading: true,
   configured: false,
-  signIn: async () => {},
-  signUp: async () => {},
-  resetPassword: async () => {},
-  signOut: async () => {},
+  signIn: async () => { },
+  signUp: async () => { },
+  resetPassword: async () => { },
+  signOut: async () => { },
 });
 
 export function AuthProvider({ children }) {
@@ -97,14 +97,24 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   };
 
-  const signUp = async (email, password, fullName, role = 'consumer') => {
-    if (!supabase) throw new Error('Supabase keys missing in .env');
+  const signUp = async (email, password, fullName) => {
+    if (!supabase) {
+      throw new Error('Supabase keys missing in .env');
+    }
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName, role } },
+      options: {
+        data: {
+          full_name: fullName,
+          role: 'merchant',
+        },
+      },
     });
+
     if (error) throw error;
+
     return data;
   };
 

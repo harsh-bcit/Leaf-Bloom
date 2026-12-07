@@ -52,7 +52,6 @@ export default function AuthModal({ visible, onClose, onAuthenticated }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const role = 'consumer';
   const [rememberMe, setRememberMe] = useState(true);
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
@@ -113,7 +112,7 @@ export default function AuthModal({ visible, onClose, onAuthenticated }) {
         await signIn(cleanEmail, password, rememberMe);
         onAuthenticated();
       } else {
-        const res = await signUp(cleanEmail, password, name.trim(), role);
+        const res = await signUp(cleanEmail, password, name.trim());
         if (res?.session) {
           onAuthenticated();
         } else {
@@ -267,7 +266,7 @@ export default function AuthModal({ visible, onClose, onAuthenticated }) {
                     ? 'Sign In'
                     : mode === 'forgot'
                     ? 'Send Reset Link'
-                    : `Create ${role === 'merchant' ? 'Merchant' : 'Consumer'} Account`}
+                    : 'Create Consumer Account'}
                 </Text>
               )}
             </Pressable>

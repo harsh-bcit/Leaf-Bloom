@@ -29,7 +29,15 @@ export default function App() {
 }
 
 function AppContent() {
-  const { user, role, loading, roleLoading, roleError, accessToken } = useAuth();
+  const {
+    user,
+    role,
+    loading,
+    roleLoading,
+    roleError,
+    accessToken,
+    signOut
+  } = useAuth();
   if (loading || roleLoading) return <View style={styles.root}><View style={{ backgroundColor: colors.forest800, padding: 16 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Leaf &amp; Bloom</Text></View><Skeleton type="dashboard" /></View>;
   if (user && (roleError || !role || !accessToken)) {
     return <Text>Unable to verify account permissions.</Text>;
@@ -53,7 +61,47 @@ function AppContent() {
       </View>
     );
   }
-  if (role === 'consumer' || path.startsWith('/retailer')) return <StoreLink path={path} />;
+  if (user && !['merchant', 'owner', 'admin'].includes(role)) {
+    return (
+      <View style={{
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+        gap: 16
+      }}>
+        <Text style={{
+          fontSize: 24,
+          fontWeight: '800',
+          color: colors.forest800
+        }}>
+          Access Denied
+        </Text>
+
+        <Text style={{
+          textAlign: 'center',
+          color: colors.muted
+        }}>
+          This application is for Merchants, Owners and Admins.
+          Please use the Leaf & Bloom Retailer application
+          with your Consumer account.
+        </Text>
+
+        <Pressable onPress={signOut}>
+          <Text style={{
+            color: colors.forest800,
+            fontWeight: '700'
+          }}>
+            Sign Out
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (path.startsWith('/retailer')) {
+    return <StoreLink path={path} />;
+  }
   const accountKey = `${user?.id || 'guest'}:${role || 'consumer'}`;
   return path === '/live'
     ? <LivePage key={accountKey} accessToken={accessToken} />
@@ -139,32 +187,32 @@ function Home({ accessToken }) {
         {(isOwner || ['merchant', 'consumer'].includes(feed.role)) && (
           <RoleDashboard role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select}>
             {isOwner && (
-            <View accessibilityRole="tablist" style={styles.tabs}>
-              {[['Dashboard', '⊞'], ['Live Board', '▥'], ['Orders', '≡']].map(([tab, icon]) => (
-                <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: ownerTab === tab }}
-                  onPress={() => { setOwnerTab(tab); setSelectedId(null); }}
-                  style={[styles.tab, ownerTab === tab && styles.activeTab]}>
-                  <Text style={[styles.tabText, ownerTab === tab && styles.activeTabText]}>{icon}  {tab}</Text>
-                  {tab === 'Live Board' && <View style={styles.liveDot} />}
-                </Pressable>
-              ))}
-            </View>
+              <View accessibilityRole="tablist" style={styles.tabs}>
+                {[['Dashboard', '⊞'], ['Live Board', '▥'], ['Orders', '≡']].map(([tab, icon]) => (
+                  <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: ownerTab === tab }}
+                    onPress={() => { setOwnerTab(tab); setSelectedId(null); }}
+                    style={[styles.tab, ownerTab === tab && styles.activeTab]}>
+                    <Text style={[styles.tabText, ownerTab === tab && styles.activeTabText]}>{icon}  {tab}</Text>
+                    {tab === 'Live Board' && <View style={styles.liveDot} />}
+                  </Pressable>
+                ))}
+              </View>
             )}
           </RoleDashboard>
         )}
         <View style={isOwner && ownerTab !== 'Dashboard' ? styles.hidden : undefined}>
-        {feed.role === 'owner' && feed.pricingSettings && (
-          <OwnerPricing
-            settings={feed.pricingSettings}
-            onSaved={() => setRefreshVersion(v => v + 1)}
-          />
-        )}
-        {feed.role === 'owner' && (
-          <OwnerSync
-            accessToken={accessToken}
-            onSynced={() => setRefreshVersion(v => v + 1)}
-          />
-        )}
+          {feed.role === 'owner' && feed.pricingSettings && (
+            <OwnerPricing
+              settings={feed.pricingSettings}
+              onSaved={() => setRefreshVersion(v => v + 1)}
+            />
+          )}
+          {feed.role === 'owner' && (
+            <OwnerSync
+              accessToken={accessToken}
+              onSynced={() => setRefreshVersion(v => v + 1)}
+            />
+          )}
         </View>
         {isOwner && ownerTab === 'Dashboard' && <HistoryAudit accessToken={accessToken} />}
         {isOwner && ownerTab === 'Orders' && <OwnerOrders accessToken={accessToken} />}

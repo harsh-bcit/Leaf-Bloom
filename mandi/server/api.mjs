@@ -74,7 +74,7 @@ function toResponse(doc, liveRows, role, settings, sync, depth = 12) {
   const liveByCommodity = new Map();
 
   for (const row of liveRows) {
-    
+
     const list = liveByCommodity.get(row.commodity_key) || [];
 
     list.push(row);
@@ -193,6 +193,32 @@ export async function gurgaonApi(req, res) {
   try {
     identity = await getRequestIdentity(req);
     role = identity.role;
+    const mandiRoutes = [
+      '/api/gurgaon',
+      '/api/gurgaon/live'
+    ];
+
+    const retailerRoutes = [
+      '/api/gurgaon/catalog'
+    ];
+
+    if (
+      mandiRoutes.includes(url.pathname) &&
+      !['guest', 'merchant', 'owner', 'admin'].includes(role)
+    ) {
+      return send(res, 403, {
+        error: 'Mandi access is not allowed for this account.'
+      });
+    }
+
+    if (
+      retailerRoutes.includes(url.pathname) &&
+      !['guest', 'consumer'].includes(role)
+    ) {
+      return send(res, 403, {
+        error: 'Retailer access requires a Consumer account.'
+      });
+    }
   } catch {
     return send(res, 401, {
       error: 'Unable to verify user session.',

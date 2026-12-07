@@ -52,7 +52,6 @@ export default function AuthModal({ visible, onClose }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState('consumer');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPass, setShowPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
@@ -113,7 +112,7 @@ export default function AuthModal({ visible, onClose }) {
         await signIn(cleanEmail, password, rememberMe);
         onClose();
       } else {
-        const res = await signUp(cleanEmail, password, name.trim(), role);
+        const res = await signUp(cleanEmail, password, name.trim());
         if (res?.session) {
           onClose();
         } else {
@@ -166,23 +165,6 @@ export default function AuthModal({ visible, onClose }) {
 
             {mode === 'signup' && (
               <>
-                <View style={styles.field}>
-                  <Text style={styles.label}>Account Type</Text>
-                  <View style={styles.roleRow}>
-                    <RoleCheckbox
-                      label="Consumer"
-                      desc="Track daily mandi rates"
-                      checked={role === 'consumer'}
-                      onPress={() => setRole('consumer')}
-                    />
-                    <RoleCheckbox
-                      label="Merchant"
-                      desc="Trader & bulk buyer"
-                      checked={role === 'merchant'}
-                      onPress={() => setRole('merchant')}
-                    />
-                  </View>
-                </View>
 
                 <View style={styles.field}>
                   <Text style={styles.label}>Full Name</Text>
@@ -285,7 +267,7 @@ export default function AuthModal({ visible, onClose }) {
                     ? 'Sign In'
                     : mode === 'forgot'
                     ? 'Send Reset Link'
-                    : `Create ${role === 'merchant' ? 'Merchant' : 'Consumer'} Account`}
+                    : 'Create Merchant Account'}
                 </Text>
               )}
             </Pressable>
