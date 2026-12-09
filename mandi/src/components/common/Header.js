@@ -67,11 +67,32 @@ const TONE = { live: '#22C55E', sync: '#EAB308', off: '#EF4444' };
 export default function Header({ items, feed, lang, setLang, onSelect, onHome, onOpenAuth, nav = [], activeKey, onNavigate }) {
   const { width } = useWindowDimensions();
   const phone = width < 900;
-  const compactLinks = width < 1100;
-  const labelOf = (n) => (compactLinks && n.short) || n.label;
-  const linksW = nav.reduce((sum, n) => sum + labelOf(n).length * 7.6 + 58, 0);
-  const showStatusText = width >= 810 + linksW;
   const { user, role, signOut } = useAuth();
+
+  // Pick the richest header layout that actually fits, so nothing overlaps.
+  const BRAND_W = 175;
+  const LANG_W = 80;
+  const ACCOUNT_W = 150;
+  const GAPS = 22 * 2 + 10 * 2;
+  const room = Math.min(width, MAX_W + 80); // the header is centred and capped in width
+  const linksWidth = (short, icons) =>
+    nav.reduce((sum, n) => {
+      const label = (short && n.short) || n.label;
+      return sum + label.length * 7.6 + 24 + (icons ? 20 : 0) + (n.live ? 12 : 0) + 4;
+    }, 0);
+  const statusWidth = { text: 135, dot: 38, none: 0 };
+  const layouts = [
+    { short: false, icons: true, status: 'text' },
+    { short: false, icons: true, status: 'dot' },
+    { short: true, icons: true, status: 'dot' },
+    { short: true, icons: true, status: 'none' },
+    { short: true, icons: false, status: 'none' },
+  ];
+  const layout =
+    layouts.find(l =>
+      room >= 28 + BRAND_W + LANG_W + ACCOUNT_W + GAPS + linksWidth(l.short, l.icons) + statusWidth[l.status]
+    ) || layouts[layouts.length - 1];
+  const labelOf = (n) => (layout.short && n.short) || n.label;
   const status = statusOf(feed, items);
 
   return (
@@ -97,7 +118,7 @@ export default function Header({ items, feed, lang, setLang, onSelect, onHome, o
                 return (
                   <Pressable key={n.key} onPress={() => onNavigate(n.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
                     style={({ hovered }) => [styles.link, hovered && !on && styles.linkHover, on && styles.linkOn]}>
-                    <NavIcon name={n.icon} size={16} color={on ? '#fff' : 'rgba(255,255,255,0.72)'} sw={on ? 2.3 : 2} />
+                    {layout.icons && <NavIcon name={n.icon} size={16} color={on ? '#fff' : 'rgba(255,255,255,0.72)'} sw={on ? 2.3 : 2} />}
                     <Text style={[styles.linkTxt, on && styles.linkTxtOn]} numberOfLines={1}>{labelOf(n)}</Text>
                     {n.live && <View style={styles.pulse} />}
                     {on && <View style={styles.underline} />}
@@ -108,10 +129,10 @@ export default function Header({ items, feed, lang, setLang, onSelect, onHome, o
           )}
 
           <View style={styles.actions}>
-            {!phone && width >= 1100 && (
+            {!phone && layout.status !== 'none' && (
               <View style={styles.status} accessibilityLabel={status.text}>
                 <View style={[styles.statusDot, { backgroundColor: TONE[status.tone], boxShadow: `0 0 0 3px ${TONE[status.tone]}40` }]} />
-                {showStatusText && <Text style={styles.statusTxt} numberOfLines={1}>{status.text}</Text>}
+                {layout.status === 'text' && <Text style={styles.statusTxt} numberOfLines={1}>{status.text}</Text>}
               </View>
             )}
 
@@ -152,16 +173,16 @@ const styles = StyleSheet.create({
   brandText: { color: '#fff', fontSize: 18.5, fontWeight: '800', letterSpacing: -0.3, fontFamily: font.family },
   brandSub: { color: colors.mintOnDark, fontSize: 9.5, fontWeight: '800', letterSpacing: 1.6, marginTop: 1, fontFamily: font.family },
 
-  links: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0, justifyContent: 'flex-start' },
+  links: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0, justifyContent: 'flex-start', marginRight: 14 },
   link: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 14, borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 12, borderRadius: 12,
     position: 'relative', transitionProperty: 'background-color', transitionDuration: '150ms',
   },
   linkHover: { backgroundColor: 'rgba(255,255,255,0.08)' },
   linkOn: { backgroundColor: 'rgba(255,255,255,0.12)' },
   linkTxt: { color: 'rgba(255,255,255,0.78)', fontSize: 13.5, fontWeight: '700', fontFamily: font.family },
   linkTxtOn: { color: '#fff' },
-  underline: { position: 'absolute', left: 14, right: 14, bottom: -13, height: 3, borderRadius: 3, backgroundColor: colors.lime },
+  underline: { position: 'absolute', left: 12, right: 12, bottom: -13, height: 3, borderRadius: 3, backgroundColor: colors.lime },
   pulse: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.pinkOnDark },
 
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },

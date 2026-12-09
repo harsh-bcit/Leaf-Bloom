@@ -2,7 +2,7 @@ import HistoryAudit from './components/common/HistoryAudit';
 import Skeleton, { Reveal } from './components/common/Skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, Text, StatusBar, StyleSheet, useWindowDimensions } from 'react-native';
-import { colors, font, shadow } from './theme';
+import { colors, font, shadow, MAX_W } from './theme';
 import { fetchPrices, makeItems } from './services/api';
 import AppShell from './components/common/AppShell';
 import Hero from './components/home/Hero';
@@ -140,7 +140,7 @@ function Home({ estimatorOpen, accessToken, lang, setLang, navigate, onOpenAuth 
   const [showLegacyPricing, setShowLegacyPricing] = useState(false);
   const [ownerTab, setOwnerTab] = useState(() => {
     const tab = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
-    return OWNER_TAB_BY_KEY[tab] || 'Dashboard';
+    return OWNER_TAB_BY_KEY[tab] || 'Live Board';
   });
   const isOwner = role === 'owner';
   const boardOpen = !estimatorOpen && (!isOwner || ownerTab === 'Live Board');
@@ -231,7 +231,7 @@ function Home({ estimatorOpen, accessToken, lang, setLang, navigate, onOpenAuth 
   return (
     <AppShell
       nav={nav} activeKey={activeKey} onNavigate={onNavigate} items={items} feed={feed} lang={lang} setLang={setLang}
-      onSelect={select} onHome={() => { setOwnerTab('Dashboard'); navigate('/'); home(); }} onOpenAuth={onOpenAuth}
+      onSelect={select} onHome={() => { setOwnerTab('Live Board'); navigate('/'); home(); }} onOpenAuth={onOpenAuth}
     >
       <StatusBar barStyle="light-content" />
       <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={64} contentContainerStyle={{ backgroundColor: colors.page }} keyboardShouldPersistTaps="handled">
@@ -242,75 +242,12 @@ function Home({ estimatorOpen, accessToken, lang, setLang, navigate, onOpenAuth 
         {(isOwner || ['merchant', 'consumer'].includes(feed.role)) && (
           <RoleDashboard visible={isOwner || estimatorOpen} role={isOwner ? 'owner' : feed.role} user={user} items={items} lang={lang} onSelect={select} section={section} />
         )}
-        <View style={isOwner && ownerTab !== 'Dashboard' ? styles.hidden : undefined}>
-          {feed.role === 'owner' &&
-            feed.pricingSettings && (
-
-              <View style={{
-                padding: 12,
-                gap: 8
-              }}>
-
-                <Pressable onPress={() =>
-
-                  setShowLegacyPricing(v => !v)
-
-                }>
-
-                  <Text style={{
-
-                    color: colors.forest800,
-                    fontWeight: '700'
-
-                  }}>
-
-                    {showLegacyPricing ? '−' : '+'}
-                    {' Legacy Market Pricing Settings'}
-
-                  </Text>
-
-                </Pressable>
-
-
-                {showLegacyPricing && (
-
-                  <>
-
-                    <Text style={{
-                      color: colors.muted,
-                      fontSize: 13
-                    }}>
-
-                      These settings apply to the legacy market
-                      pricing system. Retail store prices are
-                      managed individually in Products.
-
-                    </Text>
-
-                    <OwnerPricing
-
-                      settings={feed.pricingSettings}
-
-                      onSaved={() =>
-                        setRefreshVersion(v => v + 1)
-                      }
-
-                    />
-
-                  </>
-
-                )}
-
-              </View>
-
-            )}
-          {feed.role === 'owner' && (
-            <OwnerSync
-              accessToken={accessToken}
-              onSynced={() => setRefreshVersion(v => v + 1)}
-            />
-          )}
-        </View>
+        {feed.role === 'owner' && ['Live Board', 'Dashboard'].includes(ownerTab) && (
+          <OwnerSync
+            accessToken={accessToken}
+            onSynced={() => setRefreshVersion(v => v + 1)}
+          />
+        )}
         {isOwner && ownerTab === 'Dashboard' && (
 
           <OwnerOverview
@@ -327,6 +264,22 @@ function Home({ estimatorOpen, accessToken, lang, setLang, navigate, onOpenAuth 
 
         )}
         {isOwner && ownerTab === 'Dashboard' && <HistoryAudit accessToken={accessToken} />}
+        {isOwner && ownerTab === 'Dashboard' && feed.role === 'owner' && feed.pricingSettings && (
+          <View style={styles.legacy}>
+            <Pressable onPress={() => setShowLegacyPricing(v => !v)} style={styles.legacyHead}>
+              <Text style={styles.legacyTitle}>Legacy market pricing settings</Text>
+              <Text style={styles.legacyToggle}>{showLegacyPricing ? 'Hide ▴' : 'Show ▾'}</Text>
+            </Pressable>
+            {showLegacyPricing && (
+              <View style={{ gap: 8 }}>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  These settings apply to the legacy market pricing system. Retail store prices are managed individually in Products.
+                </Text>
+                <OwnerPricing settings={feed.pricingSettings} onSaved={() => setRefreshVersion(v => v + 1)} />
+              </View>
+            )}
+          </View>
+        )}
         {isOwner && ownerTab === 'Orders' && <OwnerOrders accessToken={accessToken} />}
         {isOwner && ownerTab === 'Products' && (
 
@@ -370,6 +323,10 @@ function Home({ estimatorOpen, accessToken, lang, setLang, navigate, onOpenAuth 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.page },
   hidden: { display: 'none' },
+  legacy: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 14, gap: 10 },
+  legacyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 14 },
+  legacyTitle: { color: colors.forest800, fontWeight: '800', fontSize: 14, fontFamily: font.family },
+  legacyToggle: { color: colors.muted, fontWeight: '700', fontSize: 12.5, fontFamily: font.family },
   top: {
     position: 'absolute', right: 24, bottom: 24, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.forest800,
     alignItems: 'center', justifyContent: 'center', boxShadow: shadow.lift, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',

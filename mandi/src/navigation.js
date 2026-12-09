@@ -7,17 +7,17 @@ export function navFor(role) {
     return [
 
       {
-        key: 'dashboard',
-        label: 'Dashboard',
-        icon: 'grid'
-      },
-
-      {
         key: 'board',
         label: 'Live Board',
         short: 'Board',
         icon: 'chart',
         live: true
+      },
+
+      {
+        key: 'dashboard',
+        label: 'Dashboard',
+        icon: 'grid'
       },
 
       {
