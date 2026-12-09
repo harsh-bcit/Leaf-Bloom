@@ -1,4 +1,12 @@
 import Skeleton, { Reveal } from '../common/Skeleton';
+import {
+  emptyAddress,
+  addressFields,
+  getAddresses,
+  saveAddress,
+  markAddressUsed,
+  removeAddress
+} from '../../services/addresses';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, TextInput, Pressable, ScrollView, StyleSheet,
@@ -17,6 +25,7 @@ import { ProductCard, ActionButton, Quantity, MAX_QTY, money, ProductPhoto } fro
 import CatalogFilters from './CatalogFilters';
 import RetailShell from '../common/RetailShell';
 import BillSummary from './BillSummary';
+import SavedAddresses from './SavedAddresses';
 import { WelcomeCard } from '../home/RoleDashboard';
 import ConsumerOrders from './ConsumerOrders';
 
@@ -179,10 +188,31 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   const [limit, setLimit] = useState(12);
   const [layout, setLayout] = useState('grid');
   const [cart, setCart] = useState(() => user ? restoreCart(storageKey) : {});
-  const [address, setAddress] = useState({
-    name: user?.user_metadata?.full_name || '', phone: '', line1: '', line2: '',
-    city: '', district: '', state: '', pincode: '',
-  });
+  const [address, setAddress] = useState(() => emptyAddress(user?.user_metadata?.full_name || ''));
+  const [savedAddresses, setSavedAddresses] = useState([]);
+
+  const [addressesLoading, setAddressesLoading] =
+    useState(Boolean(user));
+
+  const [selectedAddressId, setSelectedAddressId] =
+    useState(null);
+
+  const [editingAddress, setEditingAddress] =
+    useState(true);
+
+  const [rememberAddress, setRememberAddress] =
+    useState(false);
+
+  const [addressLabel, setAddressLabel] =
+    useState('Home');
+
+  const [addressBookError, setAddressBookError] =
+    useState('');
+
+  const [addressBusy, setAddressBusy] =
+    useState(false);
+
+  const reviewedAddressPreference = useRef(null);
   const [activeField, setActiveField] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState(null);
   useEffect(() => {
@@ -212,6 +242,56 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   const submittingRef = useRef(false);
   const reviewQuote = useRef(null);
   const pendingAttempt = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!user?.id) {
+      setSavedAddresses([]);
+      setAddressesLoading(false);
+      startNewAddress();
+      return;
+    }
+
+    async function loadAddresses() {
+      setAddressesLoading(true);
+      setAddressBookError('');
+
+      try {
+        const rows = await getAddresses(user.id);
+
+        if (!active) return;
+
+        setSavedAddresses(rows);
+
+        if (rows.length > 0) {
+          chooseSavedAddress(rows[0]);
+        } else {
+          startNewAddress();
+        }
+
+      } catch {
+        if (active) {
+          setAddressBookError(
+            'Saved addresses are unavailable. You can still enter a new address.'
+          );
+
+          startNewAddress();
+        }
+      } finally {
+        if (active) {
+          setAddressesLoading(false);
+        }
+      }
+    }
+
+    loadAddresses();
+
+    return () => {
+      active = false;
+    };
+
+  }, [user?.id]);
 
   const pendingKey = `leaf-bloom-pending-order:${user?.id || 'guest'}`;
 
@@ -432,6 +512,102 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
     return { success: true };
   }
 
+  function resetAddressReview() {
+    setReviewed(false);
+    setFormError('');
+    setInvalidField(null);
+    setActiveField('');
+    setSelectedDistrict(null);
+    setPlaces([]);
+    setPinStatus('');
+
+    reviewQuote.current = null;
+    reviewedAddressPreference.current = null;
+  }
+
+  function chooseSavedAddress(row) {
+    if (submittingRef.current) return;
+
+    resetAddressReview();
+
+    skipLookup.current = '';
+
+    setSelectedAddressId(row.id);
+    setAddress(addressFields(row));
+    setAddressLabel(row.label);
+    setEditingAddress(false);
+    setRememberAddress(false);
+  }
+
+  function startNewAddress() {
+    if (submittingRef.current) return;
+
+    resetAddressReview();
+
+    skipLookup.current = '';
+
+    setSelectedAddressId(null);
+
+    setAddress(
+      emptyAddress(
+        user?.user_metadata?.full_name || ''
+      )
+    );
+
+    setAddressLabel('Home');
+    setEditingAddress(true);
+    setRememberAddress(false);
+  }
+
+  function editSavedAddress(row) {
+    if (submittingRef.current) return;
+
+    chooseSavedAddress(row);
+
+    skipLookup.current = row.pincode;
+
+    setEditingAddress(true);
+    setRememberAddress(true);
+  }
+
+  async function deleteSavedAddress(row) {
+    if (!user || addressBusy || submittingRef.current) {
+      return;
+    }
+
+    if (!window.confirm('Remove this saved address?')) {
+      return;
+    }
+
+    setAddressBusy(true);
+    setAddressBookError('');
+
+    try {
+      await removeAddress(user.id, row.id);
+
+      const remaining = savedAddresses.filter(
+        item => item.id !== row.id
+      );
+
+      setSavedAddresses(remaining);
+
+      if (selectedAddressId === row.id) {
+        if (remaining.length) {
+          chooseSavedAddress(remaining[0]);
+        } else {
+          startNewAddress();
+        }
+      }
+
+    } catch {
+      setAddressBookError(
+        'Unable to remove address. Please try again.'
+      );
+    } finally {
+      setAddressBusy(false);
+    }
+  }
+
   function changeAddress(field, value) {
     if (submittingRef.current) return;
     setReviewed(false);
@@ -463,6 +639,11 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
   // PIN code -> city, district, state.
   useEffect(() => {
+    if (!editingAddress) {
+      setPinStatus('');
+      return;
+    }
+
     const pin = address.pincode;
     if (!/^[1-9]\d{5}$/.test(pin)) { setPinStatus(''); return; }
     if (skipLookup.current === pin) { skipLookup.current = ''; return; }
@@ -498,7 +679,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         if (err.name !== 'AbortError') setPinStatus('Could not look up PIN. Please fill the details manually.');
       });
     return () => controller.abort();
-  }, [address.pincode]);
+  }, [address.pincode, editingAddress, selectedAddressId]);
 
   // Typing a city or district -> suggestions (each fills the rest, incl. PIN).
   const lookupText = activeField === 'city' ? address.city : '';
@@ -523,6 +704,30 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
     if (activeField !== 'state' || !q) return activeField === 'state' && !q ? STATES.slice(0, 8) : [];
     return STATES.filter(st => st.toLowerCase().includes(q) && st.toLowerCase() !== q).slice(0, 8);
   }, [address.state, activeField]);
+
+  async function persistUsedAddress(usedAddress, preference) {
+    if (!user?.id || !preference) return;
+
+    let saved;
+    if (preference.editing && preference.remember) {
+      const clean = addressFields(usedAddress);
+      const duplicate = savedAddresses.find(row =>
+        Object.keys(clean).every(key => row[key] === clean[key])
+      );
+      saved = await saveAddress(user.id, clean, preference.label, preference.id || duplicate?.id || null);
+    } else if (!preference.editing && preference.id) {
+      saved = await markAddressUsed(user.id, preference.id);
+    }
+
+    if (saved) {
+      setSavedAddresses(previous => [saved, ...previous.filter(row => row.id !== saved.id)]);
+      setSelectedAddressId(saved.id);
+      setAddress(addressFields(saved));
+      setAddressLabel(saved.label);
+      setEditingAddress(false);
+      setRememberAddress(false);
+    }
+  }
 
   async function placeOrder() {
     if (
@@ -626,8 +831,14 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         );
       }
 
-      // Clear cart only after server confirmation.
-      setOrderReceipt(result);
+      // The order has already been confirmed by the server.
+      let addressWarning = '';
+      try {
+        await persistUsedAddress(quote.address, reviewedAddressPreference.current);
+      } catch {
+        addressWarning = 'Your order was placed successfully, but the saved address could not be updated.';
+      }
+      setOrderReceipt({ ...result, addressWarning });
       setCart({});
       setReviewed(false);
 
@@ -653,6 +864,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   }
 
   function reviewCheckout() {
+    if (addressesLoading || addressBusy || submittingRef.current) return;
     if (!canCheckout) { setInvalidField(null); setFormError('Please refresh and verify your cart.'); return; }
     const invalid = firstAddressError(address);
     if (invalid) {
@@ -661,6 +873,12 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
       addressInputs.current[invalid.field]?.focus();
       return;
     }
+    reviewedAddressPreference.current = {
+      id: selectedAddressId,
+      editing: editingAddress,
+      remember: rememberAddress,
+      label: addressLabel,
+    };
     reviewQuote.current = {
       address: { ...address },
 
@@ -777,6 +995,9 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
               <Text style={styles.sectionTitle}>
                 Order Received ✓
               </Text>
+              {!!orderReceipt.addressWarning && (
+                <Text style={styles.error}>{orderReceipt.addressWarning}</Text>
+              )}
 
               <Text style={styles.strong}>
                 Order ID: {orderReceipt.orderId}
@@ -952,6 +1173,20 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
               {screen === 'checkout' && !reviewed && cartLines.length > 0 && (
                 <View style={styles.panel}>
                   <Text style={styles.sectionTitle}>Delivery Details</Text>
+                  <SavedAddresses
+                    addresses={savedAddresses}
+                    selectedId={selectedAddressId}
+                    loading={addressesLoading}
+                    editing={editingAddress}
+                    disabled={placingOrder || addressBusy}
+                    onSelect={chooseSavedAddress}
+                    onAdd={startNewAddress}
+                    onEdit={editSavedAddress}
+                    onDelete={deleteSavedAddress}
+                  />
+                  {!!addressBookError && <Text style={styles.error}>{addressBookError}</Text>}
+                  {!addressesLoading && editingAddress && (
+                    <>
 
                   <View style={styles.formRow}>
                     <View style={styles.formCol}>
@@ -1098,6 +1333,49 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                     </View>
                   </View>
 
+                  <Pressable
+                    disabled={placingOrder}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: rememberAddress }}
+                    onPress={() => setRememberAddress(value => !value)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}
+                  >
+                    <View style={{
+                      width: 22, height: 22, borderRadius: 5, borderWidth: 1,
+                      borderColor: colors.forest800,
+                      backgroundColor: rememberAddress ? colors.forest800 : colors.card,
+                      alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      {rememberAddress && <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>✓</Text>}
+                    </View>
+                    <Text style={styles.strong}>
+                      {selectedAddressId ? 'Update saved address after ordering' : 'Save this address for future orders'}
+                    </Text>
+                  </Pressable>
+                  {rememberAddress && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                      {['Home', 'Work', 'Other'].map(label => (
+                        <Pressable
+                          key={label}
+                          disabled={placingOrder}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: addressLabel === label }}
+                          onPress={() => setAddressLabel(label)}
+                          style={{
+                            paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10,
+                            borderWidth: 1, borderColor: colors.forest800,
+                            backgroundColor: addressLabel === label ? colors.forest800 : colors.card,
+                          }}
+                        >
+                          <Text style={{ fontWeight: '700', color: addressLabel === label ? '#FFFFFF' : colors.forest800 }}>
+                            {label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                    </>
+                  )}
                   <Text style={styles.fieldLabel}>Payment Preference</Text>
                   <View style={styles.payment}>
                     <View style={styles.radioOn}><View style={styles.radioDot} /></View>
