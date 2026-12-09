@@ -24,53 +24,61 @@ export async function fetchPrices(path, signal, accessToken) {
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   const response = await fetch(path, { signal, headers, cache: 'no-store' });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('The market API is unavailable.');
+    throw new Error('The store is temporarily unavailable.');
   }
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Could not load market prices.');
+  if (!response.ok) throw new Error(body.error || 'Could not load available products.');
   return body;
 }
 
 const parseDay = (iso) => new Date(iso + 'T12:00:00');
 
-export function makeItems(commodities = []) {
-  const items = [];
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const validSeries = records => (records || [])
-    .filter(r => Number.isFinite(r.modal) && r.modal > 0 && r.date && r.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
+export function makeItems(products = []) {
 
-  for (const c of commodities) {
-    const districtSeries = validSeries(c.series);
-    const [translation, alias] = labels[c.key] || [];
-    function addItem(id, series, liveSeries) {
-      const latest = series[series.length - 1];
-      const prev = series[series.length - 2];
-      items.push({
-        id, key: c.key, series, districtSeries, liveSeries,
-        en: c.commodity, hi: translation || c.commodity, alias: alias || '',
-        category: c.group?.trim() || 'Uncategorized',
-        symbol: '₹', unit: '/kg', price: latest.modal, latest,
-        changePct: prev ? ((latest.modal - prev.modal) / prev.modal) * 100 : null,
-        market: latest.market || 'Gurgaon District', variety: latest.variety || '',
-        grade: latest.grade || '', source: latest.source, isToday: latest.date === today,
-      });
-    }
+  return products
 
-    let latestMarketDate = '';
-    for (const group of c.marketSeries || []) {
-      const series = validSeries(group.series);
-      if (!series.length) continue;
-      addItem('market:' + group.id, series, series);
-      const date = series[series.length - 1].date;
-      if (date > latestMarketDate) latestMarketDate = date;
-    }
-    if (districtSeries.length && districtSeries[districtSeries.length - 1].date > latestMarketDate) {
-      addItem(c.key, districtSeries, []);
-    }
-  }
-  return items.sort((a, b) => a.en.localeCompare(b.en) || a.market.localeCompare(b.market)
-    || a.variety.localeCompare(b.variety) || a.grade.localeCompare(b.grade));
+    .filter(p =>
+      typeof p.id === 'string' &&
+      typeof p.key === 'string' &&
+      typeof p.name === 'string' &&
+      Number.isSafeInteger(p.price_paise) &&
+      p.price_paise > 0
+    )
+
+    .map(p => {
+
+      const [translation, alias] =
+        labels[p.key] || [];
+
+      return {
+
+        id: p.id,
+
+        key: p.key,
+
+        en: p.name,
+
+        hi: translation || p.name,
+
+        alias: alias || '',
+
+        category:
+          p.category || 'Uncategorized',
+
+        symbol: '₹',
+
+        unit: '/kg',
+
+        price: p.price_paise / 100
+
+      };
+
+    })
+
+    .sort(
+      (a, b) => a.en.localeCompare(b.en)
+    );
+
 }
 
 // The last `days` calendar days of real records, counted back from the newest record. Missing dates stay missing.

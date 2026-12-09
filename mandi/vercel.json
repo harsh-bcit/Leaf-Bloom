@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/estimator",
+      "destination": "/index.html"
+    },
+    {
       "source": "/live",
       "destination": "/index.html"
     },

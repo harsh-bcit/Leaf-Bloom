@@ -48,8 +48,9 @@ export default function LivePage({ accessToken, lang, setLang, navigate, onOpenA
 
   const nav = useMemo(() => navFor(role), [role]);
   const onNavigate = (key) => {
+    if (key === 'estimator') return navigate('/estimator');
     if (key === 'table') return undefined;
-    if (['dashboard', 'board', 'orders'].includes(key)) return navigate('/?tab=' + key);
+    if (['dashboard', 'board', 'products', 'orders'].includes(key)) return navigate('/?tab=' + key);
     return navigate('/');
   };
   const shellFeed = { checkedAt: feed.fetchedAt, pending: !feed.rows && !feed.error, hasError: Boolean(feed.error) };

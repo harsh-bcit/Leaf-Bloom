@@ -7,11 +7,13 @@ import { amount, pct, dayMon } from '../../utils/format';
 import { PriceChart, MonthlyBars } from './Charts';
 import { ArrowLeftIcon, LeafShape, BloomShape } from '../common/Icons';
 
-const Stat = ({ label, value, tone }) => (
+import { SkeletonBlock } from '../common/Skeleton';
+
+const Stat = ({ label, value, tone, loading }) => (
   <View style={styles.stat}>
     <View style={[styles.statBar, tone === 'down' ? { backgroundColor: colors.pink } : tone === 'up' ? { backgroundColor: colors.lime } : null]} />
     <Text style={styles.statLabel}>{label}</Text>
-    <Text style={[styles.statVal, tone === 'up' && { color: colors.green400 }, tone === 'down' && { color: colors.pink }]}>{value}</Text>
+    {loading ? <View style={{ marginTop: 8 }}><SkeletonBlock width="65%" height={27} /></View> : <Text style={[styles.statVal, tone === 'up' && { color: colors.green400 }, tone === 'down' && { color: colors.pink }]}>{value}</Text>}
   </View>
 );
 
@@ -35,6 +37,7 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
     return ()=>c.abort();
   },[request,accessToken,retry,originalItem.latest.date,originalItem.price]);
   const detail=feed?.request===request?feed:null;
+  const loading = !detail;
   const series=detail?.data?.series?.length?detail.data.series:originalItem.series;
   const latest = series[series.length - 1];
   const item = useMemo(() => ({
@@ -69,21 +72,23 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
         <View style={styles.liveDot} />
         <Text style={styles.liveLabel}>MODAL PRICE · ₹/KG</Text>
       </View>
+      {loading ? <View style={{ gap: 12, marginTop: 12 }}><SkeletonBlock dark width="68%" height={60} /><SkeletonBlock dark width="44%" height={22} /><SkeletonBlock dark width="80%" height={14} /></View> : <>
       <Text style={styles.big}>{amount(item.price, item.symbol)}</Text>
       <View style={styles.marketPill}><Text style={styles.marketPillTxt}>{item.market}</Text></View>
       {Number.isFinite(item.latest?.governmentPrice) && (
         <Text style={styles.liveNote}>Price date: {item.latest.date}</Text>
       )}
       <Text style={styles.liveNote}>{sourceNote}</Text>
+      </>}
     </View>
   );
 
   const stats = (
     <View style={styles.statsGrid}>
-      <Stat label="HIGH" value={amount(high, item.symbol)} />
-      <Stat label="LOW" value={amount(low, item.symbol)} />
-      <Stat label="AVERAGE" value={amount(avg, item.symbol)} />
-      <Stat label={`CHANGE · ${range}`} value={change === null ? '—' : pct(change)} tone={change === null ? undefined : change >= 0 ? 'up' : 'down'} />
+      <Stat loading={loading} label="HIGH" value={amount(high, item.symbol)} />
+      <Stat loading={loading} label="LOW" value={amount(low, item.symbol)} />
+      <Stat loading={loading} label="AVERAGE" value={amount(avg, item.symbol)} />
+      <Stat loading={loading} label={`CHANGE · ${range}`} value={change === null ? '—' : pct(change)} tone={change === null ? undefined : change >= 0 ? 'up' : 'down'} />
     </View>
   );
 
@@ -99,16 +104,16 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
           ))}
         </View>
       </View>
-      {days.length > 0 && <PriceChart data={days} symbol={item.symbol} unit={item.unit} />}
-      <Text style={styles.foot}>{historyNote}</Text>
+      {loading ? <SkeletonBlock height={240} /> : days.length > 0 && <PriceChart data={days} symbol={item.symbol} unit={item.unit} />}
+      <View style={{ minHeight: 44 }}>{loading ? <View style={styles.loadingFoot}><SkeletonBlock width="85%" height={14} /></View> : <Text style={styles.foot}>{historyNote}</Text>}</View>
     </Card>
   );
 
   const monthly = (
     <Card>
       <View style={styles.titleWrap}><View style={styles.titleBar} /><Text style={styles.cardTitle}>Monthly average</Text></View>
-      <View style={{ marginTop: 8 }}>{months.length > 0 && <MonthlyBars key={range} months={months} symbol={item.symbol} />}</View>
-      <Text style={styles.foot}>Mean modal price across the reported dates in the selected range ({days.length}).</Text>
+      <View style={{ marginTop: 8 }}>{loading ? <SkeletonBlock height={230} /> : months.length > 0 && <MonthlyBars key={range} months={months} symbol={item.symbol} />}</View>
+      {loading ? <View style={styles.loadingFoot}><SkeletonBlock width="65%" height={17} /></View> : <Text style={styles.foot}>Mean modal price across the reported dates in the selected range ({days.length}).</Text>}
     </Card>
   );
 
@@ -120,7 +125,14 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
           <Text key={h} style={[styles.th, i === 0 ? { flex: 1.2, textAlign: 'left' } : { flex: 1 }]}>{h}</Text>
         ))}
       </View>
-      {recent.map((d, i) => (
+      <View style={{ minHeight: 228 }}>
+      {loading ? Array.from({ length: 6 }, (_, i) => (
+        <View key={i} style={[styles.tr, { height: 38, alignItems: 'center', justifyContent: 'space-between' }]}>
+          {Array.from({ length: scope === 'market' ? 5 : 3 }, (_, j) => (
+            <SkeletonBlock key={j} width="13%" height={12} />
+          ))}
+        </View>
+      )) : recent.map((d, i) => (
         <View key={i} style={[styles.tr, styles.trBody, i % 2 === 1 && { backgroundColor: colors.cream }]}>
           <Text style={[styles.td, { flex: 1.2, textAlign: 'left', color: colors.ink }]}>{dayMon(d.date)}</Text>
           {scope==='market' && <Text style={[styles.td,{flex:1}]}>{d.low?.toFixed(2) ?? '—'}</Text>}
@@ -131,6 +143,7 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
           </Text>
         </View>
       ))}
+      </View>
     </Card>
   );
 
@@ -164,7 +177,7 @@ export default function Detail({ item: originalItem, lang, onClose, accessToken 
         ))}
       </View>
 
-      {!detail || detail.error || !detail.data.series.length ? <Card><Text>{detail?.error || (detail ? 'No reports for this selection.' : 'Loading price history…')}</Text>{detail?.error && <Pressable onPress={()=>setRetry(v=>v+1)}><Text>Retry</Text></Pressable>}</Card> : wide ? (
+      {detail && (detail.error || !detail.data.series.length) ? <Card><Text>{detail?.error || 'No reports for this selection.'}</Text>{detail?.error && <Pressable onPress={()=>setRetry(v=>v+1)}><Text>Retry</Text></Pressable>}</Card> : wide ? (
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
           <View style={{ width: 340, gap: 12 }}>
             {live}
@@ -199,7 +212,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 38, fontWeight: '800', color: colors.forest800, marginTop: 10, letterSpacing: -1, fontFamily: font.family },
   nameHi: { fontSize: 16, color: colors.muted, marginTop: 2, fontFamily: font.family },
 
-  live: { backgroundColor: colors.forest800, borderRadius: 24, padding: 24, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.3)' },
+  loadingFoot: { marginTop: 10 },
+  live: { minHeight: 234, backgroundColor: colors.forest800, borderRadius: 24, padding: 24, overflow: 'hidden', boxShadow: '0 14px 32px rgba(12,76,0,0.3)' },
   marketPill: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
   marketPillTxt: { color: colors.mintOnDark, fontSize: 13, fontWeight: '700', fontFamily: font.family },
   liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.lime, borderWidth: 2, borderColor: colors.mintOnDark },
@@ -210,7 +224,7 @@ const styles = StyleSheet.create({
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stat: {
-    flexBasis: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 18, padding: 16, paddingTop: 19, overflow: 'hidden',
+    minHeight: 90, flexBasis: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 18, padding: 16, paddingTop: 19, overflow: 'hidden',
     boxShadow: shadow.card, borderWidth: 1, borderColor: colors.line,
   },
   statLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, color: colors.muted, fontFamily: font.family },

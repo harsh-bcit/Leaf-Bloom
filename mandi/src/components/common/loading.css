@@ -28,3 +28,6 @@
 .lb-hero-stats .lb-lines{gap:7px}
 .lb-hero-stats .lb-shape{background:rgba(255,255,255,.18)}
 .lb-hero-chips .lb-placeholder:after,.lb-hero-stats .lb-placeholder:after{opacity:.23}
+
+.lb-block{padding:0;border:0;border-radius:7px;background:#e6ebdc;max-width:100%}
+.lb-block.lb-dark{background:rgba(255,255,255,.16)}

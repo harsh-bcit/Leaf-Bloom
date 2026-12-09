@@ -9,6 +9,10 @@
   ],
   "rewrites": [
     {
+      "source": "/owner/:path*",
+      "destination": "/index.html"
+    },
+    {
       "source": "/retailer/:path*",
       "destination": "/index.html"
     }

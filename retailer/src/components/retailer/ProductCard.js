@@ -1,5 +1,5 @@
-import React, { memo } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import React, { memo, useState } from 'react';
+import { View, Text, Pressable, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../../theme';
 import { styles } from './retailerStyles';
@@ -20,6 +20,31 @@ export function productIcon(item) {
   return productIcons[item.key] || (
     item.category === 'Fruits' ? '🍐' : item.category === 'Cereals' ? '🌾' : '🥬'
   );
+}
+
+const imageExtensions = ['webp', 'png', 'jpg', 'jpeg'];
+const photoAliases = { capsicum: 'green-capsicum', grapes: 'green-grapes', 'mango-raw-ripe': 'mango' };
+
+function ProductImage({ item, compact, listView, slug }) {
+  const [index, setIndex] = useState(0);
+  const alias = Object.hasOwn(photoAliases, slug) && photoAliases[slug];
+  const name = index < imageExtensions.length ? slug : alias;
+  if (!name || index >= imageExtensions.length * 2) {
+    return <Text style={[styles.productEmoji, compact && { fontSize: 34 }, listView && { fontSize: 44 }]}>{productIcon(item)}</Text>;
+  }
+
+  const uri = '/products/' + name + '.' + imageExtensions[index % imageExtensions.length];
+  return (
+    <Image key={uri} source={{ uri }} accessibilityLabel={item.en}
+      resizeMode="contain" style={{ width: '100%', height: '100%' }}
+      onError={() => setIndex(current => current === index ? current + 1 : current)}
+    />
+  );
+}
+
+export function ProductPhoto({ item, compact = false, listView = false }) {
+  const slug = String(item.key || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return <ProductImage key={slug} item={item} compact={compact} listView={listView} slug={slug} />;
 }
 
 export function ActionButton({ title, onPress, secondary = false, disabled = false, large = false }) {
@@ -76,49 +101,115 @@ function Trend({ pct }) {
   );
 }
 
-export const ProductCard = memo(function ProductCard({ item, quantity, onChange, listView, width }) {
-  return (
-    <View style={[
-      styles.product,
-      { width: listView ? '100%' : width },
-      listView && styles.listProduct,
-      quantity > 0 && styles.productInCart,
-    ]}>
-      <LinearGradient
-        colors={[colors.mint, colors.mintSoft, colors.cream]}
-        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={[styles.productImage, listView && styles.listImage]}
-      >
-        <Text style={[styles.productEmoji, listView && { fontSize: 44 }]}>{productIcon(item)}</Text>
-        <View style={styles.trendSlot}><Trend pct={item.changePct} /></View>
-        {item.isToday && (
-          <View style={styles.todayBadge}>
-            <View style={styles.todayDot} />
-            <Text style={styles.todayText}>TODAY</Text>
-          </View>
-        )}
-      </LinearGradient>
+export const ProductCard = memo(
+  function ProductCard({
+    item,
+    quantity,
+    onChange,
+    listView,
+    width
+  }) {
 
-      <View style={styles.productInfo}>
-        <Text style={styles.categoryLabel}>{item.category.toUpperCase()}</Text>
-        <Text style={styles.productName} numberOfLines={2}>{item.en}</Text>
-        {item.hi !== item.en && <Text style={styles.muted}>{item.hi}</Text>}
-        <Text style={styles.marketTag} numberOfLines={1}>📍 {item.market}</Text>
-        {(item.variety || item.grade) ? (
-          <Text style={styles.muted} numberOfLines={1}>
-            {[item.variety, item.grade && `Grade ${item.grade}`].filter(Boolean).join(' · ')}
+    return (
+
+      <View style={[
+
+        styles.product,
+
+        {
+          width: listView
+            ? '100%'
+            : width
+        },
+
+        listView && styles.listProduct,
+
+        quantity > 0 &&
+        styles.productInCart
+
+      ]}>
+
+        <LinearGradient
+
+          colors={['#FFFFFF', '#FFFFFF']}
+
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+
+          style={[
+            styles.productImage,
+            listView && styles.listImage
+          ]}
+
+        >
+
+          <ProductPhoto item={item} listView={listView} />
+
+        </LinearGradient>
+
+
+        <View style={styles.productInfo}>
+
+          <Text style={styles.categoryLabel}>
+
+            {item.category.toUpperCase()}
+
           </Text>
-        ) : null}
 
-        <View style={styles.productBottom}>
-          <View style={styles.priceRow}>
-            <Text style={styles.productPrice}>{money(item.price)}</Text>
-            <Text style={styles.perKg}>/ kg</Text>
+
+          <Text
+            style={styles.productName}
+            numberOfLines={2}
+          >
+
+            {item.en}
+
+          </Text>
+
+
+          {item.hi !== item.en && (
+
+            <Text style={styles.muted}>
+              {item.hi}
+            </Text>
+
+          )}
+
+
+          <View style={styles.productBottom}>
+
+            <View style={styles.priceRow}>
+
+              <Text style={styles.productPrice}>
+
+                {money(item.price)}
+
+              </Text>
+
+              <Text style={styles.perKg}>
+                / kg
+              </Text>
+
+            </View>
+
+
+            <Quantity
+
+              quantity={quantity}
+
+              onChange={
+                qty => onChange(item.id, qty)
+              }
+
+            />
+
           </View>
 
-          <Quantity quantity={quantity} onChange={qty => onChange(item.id, qty)} />
         </View>
+
       </View>
-    </View>
-  );
-});
+
+    );
+
+  }
+);

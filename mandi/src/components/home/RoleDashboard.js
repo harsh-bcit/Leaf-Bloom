@@ -96,7 +96,7 @@ export function WelcomeCard({ badge, label, title, intro, name, children }) {
   );
 }
 
-export default function RoleDashboard({ role, user, items, lang, onSelect, section, children }) {
+export default function RoleDashboard({ visible = true, role, user, items, lang, onSelect, section, children }) {
   const cfg = ROLE[role];
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -122,7 +122,7 @@ export default function RoleDashboard({ role, user, items, lang, onSelect, secti
       .slice(0, 10);
   }, [items, q, basket]);
 
-  if (!cfg) return null;
+  if (!cfg || !visible) return null;
 
   const byId = (id) => items.find(i => i.id === id);
   const mult = unit === 'qtl' ? 100 : 1;
@@ -192,14 +192,20 @@ export default function RoleDashboard({ role, user, items, lang, onSelect, secti
                 </Text>
               </View>
               <View style={styles.qtyBox}>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Decrease quantity of " + l.it.en} onPress={() => setQty(l.id, String(Math.max(0, Number(((l.valid ? Number(l.qty) : 0) + (-1)).toFixed(6)))))} style={styles.qtyStep}>
+                  <Text style={styles.qtyStepText}>−</Text>
+                </Pressable>
                 <TextInput
                   value={l.qty}
                   onChangeText={(v) => setQty(l.id, v)}
                   keyboardType="decimal-pad"
-                  style={[styles.qty, !l.valid && { color: colors.pinkDeep }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
+                  style={[styles.qty, { width: Math.min(16, Math.max(1, l.qty.length)) + 'ch' }, !l.valid && { color: colors.pinkDeep }, Platform.OS === 'web' && { outlineStyle: 'none' }]}
                   accessibilityLabel={`Quantity of ${l.it.en}`}
                 />
                 <Text style={styles.qtyUnit}>{unit === 'qtl' ? 'qtl' : 'kg'}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Increase quantity of " + l.it.en} onPress={() => setQty(l.id, String(Math.max(0, Number(((l.valid ? Number(l.qty) : 0) + (1)).toFixed(6)))))} style={styles.qtyStep}>
+                  <Text style={styles.qtyStepText}>+</Text>
+                </Pressable>
               </View>
               <Text style={styles.lineTotal}>{money(l.total)}</Text>
               <Pressable onPress={() => remove(l.id)} accessibilityLabel={`Remove ${l.it.en}`} style={styles.remove}>
@@ -222,17 +228,18 @@ export default function RoleDashboard({ role, user, items, lang, onSelect, secti
     </View>
   );
 
+  const merchantWide = wide && role === 'merchant';
   const movers = (
-    <View style={{ gap: 14, flex: 1, minWidth: 0 }}>
-      <MoverList title={cfg.fallTitle} sub={cfg.fallSub} rows={falling} tone="down" lang={lang} onSelect={onSelect} />
-      <MoverList title={cfg.riseTitle} sub={cfg.riseSub} rows={rising} tone="up" lang={lang} onSelect={onSelect} />
+    <View style={{ gap: 14, flexDirection: merchantWide ? 'row' : 'column', minWidth: 0 }}>
+      <View style={merchantWide && { flex: 1, minWidth: 0 }}><MoverList title={cfg.fallTitle} sub={cfg.fallSub} rows={falling} tone="down" lang={lang} onSelect={onSelect} /></View>
+      <View style={merchantWide && { flex: 1, minWidth: 0 }}><MoverList title={cfg.riseTitle} sub={cfg.riseSub} rows={rising} tone="up" lang={lang} onSelect={onSelect} /></View>
     </View>
   );
 
   return (
     <View style={styles.outer}>
       {welcome}
-      {wide ? (
+      {wide && !merchantWide ? (
         <View style={styles.cols}>
           <View style={{ flex: 1.35, minWidth: 0 }}>{calculator}</View>
           {movers}
@@ -299,11 +306,13 @@ const styles = StyleSheet.create({
   },
   lineName: { fontSize: 15, fontWeight: '800', color: colors.ink, fontFamily: font.family },
   lineMeta: { fontSize: 12, color: colors.muted, marginTop: 1, fontFamily: font.family },
+  qtyStep: { width: 26, height: 32, alignItems: 'center', justifyContent: 'center' },
+  qtyStepText: { fontSize: 18, fontWeight: '700', color: colors.forest800 },
   qtyBox: {
     flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: colors.line,
     borderRadius: 12, backgroundColor: colors.cream, paddingHorizontal: 10,
   },
-  qty: { width: 56, paddingVertical: 8, fontSize: 15, fontWeight: '800', color: colors.forest800, textAlign: 'right', fontFamily: font.family },
+  qty: { minWidth: 0, paddingHorizontal: 0, fontVariant: ['tabular-nums'], paddingVertical: 8, fontSize: 15, fontWeight: '800', color: colors.forest800, textAlign: 'right', fontFamily: font.family },
   qtyUnit: { fontSize: 12, fontWeight: '700', color: colors.muted, fontFamily: font.family },
   lineTotal: { minWidth: 96, textAlign: 'right', fontSize: 15, fontWeight: '800', color: colors.forest800, fontFamily: font.family, fontVariant: ['tabular-nums'] },
   remove: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.pinkSoft, alignItems: 'center', justifyContent: 'center' },

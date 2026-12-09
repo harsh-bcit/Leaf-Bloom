@@ -1,9 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AuthModal from './components/auth/AuthModal';
 import Skeleton from './components/common/Skeleton';
 import Retailer from './components/retailer/Retailer';
+import OwnerPortal from './components/owner/OwnerPortal';
 
 const intentKey = 'leaf-bloom-retail-login-intent';
 function remember(intent) {
@@ -31,7 +32,15 @@ function Store() {
   const cancel = () => {
     clear(); window.history.replaceState({}, '', '/');
   };
+  useEffect(() => {
+    if (!loading && !roleLoading && user && role === 'owner' && accessToken) {
+      remember(null);
+      window.location.replace('/owner');
+    }
+  }, [loading, roleLoading, user, role, accessToken]);
+
   if (loading || roleLoading) return <Skeleton type="dashboard" />;
+  if (user && role === 'owner' && accessToken) return <Skeleton type="dashboard" />;
   if (user && (role !== 'consumer' || !accessToken)) return (
     <View style={{ padding: 28, gap: 16 }}>
       <Text>Please sign in with a verified Consumer account to shop.</Text>
@@ -44,5 +53,6 @@ function Store() {
   </>;
 }
 export default function App() {
-  return <AuthProvider><Store /></AuthProvider>;
+  const ownerRoute = /^\/owner(?:\/|$)/.test(window.location.pathname);
+  return <AuthProvider>{ownerRoute ? <OwnerPortal /> : <Store />}</AuthProvider>;
 }

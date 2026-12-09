@@ -126,71 +126,10 @@ function validateAddress(input) {
   return address;
 }
 
-// Same product selection rules as frontend makeItems().
-function buildCatalogue(commodities) {
-  const result = new Map();
-
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-
-  function latest(records) {
-    return [...(records || [])]
-      .filter(r =>
-        Number.isFinite(r.modal) &&
-        r.modal > 0 &&
-        r.date &&
-        r.date <= today
-      )
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .at(-1);
-  }
-
-  for (const c of commodities) {
-    let latestMarketDate = '';
-
-    function add(id, row) {
-      result.set(id, {
-        product_id: id,
-        commodity_key: c.key,
-        commodity_name: c.commodity,
-        commodity_group: c.group?.trim() || 'Uncategorized',
-        market_name: row.market || 'Gurgaon District',
-        variety: row.variety || null,
-        grade: row.grade || null,
-        unit_price_paise: Math.round(row.modal * 100),
-      });
-    }
-
-    for (const group of c.marketSeries || []) {
-      const row = latest(group.series);
-
-      if (!row) continue;
-
-      add(`market:${group.id}`, row);
-
-      if (row.date > latestMarketDate) {
-        latestMarketDate = row.date;
-      }
-    }
-
-    const district = latest(c.series);
-
-    if (district && district.date > latestMarketDate) {
-      add(c.key, district);
-    }
-  }
-
-  return result;
-}
-
 export async function placeRetailOrder(
   req,
   identity,
-  loadConsumerPrices
+  loadRetailCatalogue
 ) {
   if (identity.role !== 'consumer' || !identity.userId) {
     fail('Consumer access required.', 403);
@@ -284,9 +223,14 @@ export async function placeRetailOrder(
     };
   }
 
-  // Always reload real consumer prices from Supabase.
-  const commodities = await loadConsumerPrices();
-  const catalogue = buildCatalogue(commodities);
+  const products = await loadRetailCatalogue();
+
+  const catalogue = new Map(
+    products.map(product => [
+      product.product_id,
+      product
+    ])
+  );
 
   const items = requested.map(line => {
     const product = catalogue.get(line.id);

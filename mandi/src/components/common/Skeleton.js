@@ -8,6 +8,11 @@ function Surface({ name, children, ...props }) {
     : <View>{children}</View>;
 }
 
+export function SkeletonBlock({ width = '100%', height, dark = false }) {
+  return <Surface name={'lb-placeholder lb-block' + (dark ? ' lb-dark' : '')}
+    aria-hidden="true" style={{ width, height }} />;
+}
+
 export function Reveal({ children, style }) {
   return <Surface name="lb-reveal" style={style}>{children}</Surface>;
 }

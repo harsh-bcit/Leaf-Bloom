@@ -10,6 +10,6 @@ old version
 v5
 supabase/imports
 .playwright-mcp
-mandi-v1
-retailer-v1
+mandi-v2
+retailer-v2
 *.zip

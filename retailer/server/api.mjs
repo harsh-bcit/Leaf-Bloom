@@ -1,6 +1,10 @@
 import { gurgaonApi } from '../../mandi/server/api.mjs';
 
-const allowedRoutes = new Set(['/api/gurgaon/catalog', '/api/gurgaon/orders']);
+const allowedRoutes = new Set([
+  '/api/gurgaon/catalog',
+  '/api/gurgaon/orders',
+  '/api/gurgaon/owner-references',
+]);
 
 export function retailerApi(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');

@@ -13,12 +13,30 @@ const TABS = [
   { key: 'orders', label: 'My Orders', short: 'Orders', icon: 'orders' },
 ];
 
+const OWNER_TABS = [
+  {
+    key: 'overview',
+    label: 'Dashboard',
+    icon: 'grid'
+  },
+  {
+    key: 'products',
+    label: 'Products',
+    icon: 'grid'
+  },
+  {
+    key: 'orders',
+    label: 'Orders',
+    icon: 'orders'
+  }
+];
+
 // Frame for every retail screen: sticky top bar, content, and a thumb-reach tab bar on phones.
-export default function RetailShell({ screen, cartCount, canCheckout, navigate, requestLogin, logout, children }) {
+export default function RetailShell({ screen, cartCount = 0, canCheckout = false, navigate, requestLogin, logout, ownerMode = false, children }) {
   const { width } = useWindowDimensions();
-  const phone = width < 820;
+  const phone = width < (ownerMode ? 900 : 820);
   const { user, role } = useAuth();
-  const tabs = TABS.map(t => ({
+  const tabs = (ownerMode ? OWNER_TABS : TABS).map(t => ({
     ...t,
     badge: t.key === 'cart' ? cartCount : 0,
     disabled: t.key === 'checkout' && !canCheckout && screen !== 'checkout',
@@ -28,13 +46,13 @@ export default function RetailShell({ screen, cartCount, canCheckout, navigate, 
     <View style={{ flex: 1, backgroundColor: colors.page }}>
       <View style={styles.wrap}>
         <View style={[styles.inner, phone && { height: 56, paddingHorizontal: 12 }]}>
-          <Pressable style={styles.brand} onPress={() => navigate('shop')} accessibilityRole="link" accessibilityLabel="Leaf and Bloom store home">
+          <Pressable style={styles.brand} onPress={() => navigate(ownerMode ? 'overview' : 'shop')} accessibilityRole="link" accessibilityLabel="Leaf and Bloom store home">
             <View style={[styles.badge, phone && { width: 36, height: 36, borderRadius: 11 }]}>
               <Image source={logo} style={[styles.logo, phone && { width: 32, height: 32 }]} resizeMode="contain" />
             </View>
             <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={[styles.brandName, phone && { fontSize: 16 }]} numberOfLines={1}>Leaf <Text style={{ color: colors.pinkOnDark }}>&amp;</Text> Bloom</Text>
-              {!phone && <Text style={styles.brandSub}>FRESH GROCERY STORE</Text>}
+              {!phone && <Text style={styles.brandSub}>{ownerMode ? 'STORE MANAGEMENT' : 'FRESH GROCERY STORE'}</Text>}
             </View>
           </Pressable>
 

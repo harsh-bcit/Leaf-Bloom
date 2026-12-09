@@ -13,7 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../common/Icons';
 
 import { styles } from './retailerStyles';
-import { ProductCard, ActionButton, Quantity, MAX_QTY, money, productIcon } from './ProductCard';
+import { ProductCard, ActionButton, Quantity, MAX_QTY, money, ProductPhoto } from './ProductCard';
 import CatalogFilters from './CatalogFilters';
 import RetailShell from '../common/RetailShell';
 import BillSummary from './BillSummary';
@@ -172,9 +172,10 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   const [revision, setRevision] = useState(0);
   const [refreshStatus, setRefreshStatus] = useState('');
   const manualRefresh = useRef(false);
+  const productsHeading = useRef(null);
+  const categoriesSection = useRef(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const [market, setMarket] = useState('All');
   const [limit, setLimit] = useState(12);
   const [layout, setLayout] = useState('grid');
   const [cart, setCart] = useState(() => user ? restoreCart(storageKey) : {});
@@ -221,7 +222,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
     if (!Object.values(ROUTES).includes(path)) window.history.replaceState({}, '', ROUTES.shop);
     const onPop = () => {
       const next = currentScreen();
-      if (!user && next !== 'shop') { setScreen('shop'); requestLogin({screen: next}); }
+      if (!user && next !== 'shop') { setScreen('shop'); requestLogin({ screen: next }); }
       else setScreen(next);
     };
     window.addEventListener('popstate', onPop);
@@ -230,7 +231,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
   function navigate(next) {
     if (!ROUTES[next] || submittingRef.current && next !== 'shop') return;
-    if (!user && next !== 'shop') { requestLogin({screen: next}); return; }
+    if (!user && next !== 'shop') { requestLogin({ screen: next }); return; }
     setScreen(next);
     if (typeof window !== 'undefined') {
       if (window.location.pathname !== ROUTES[next]) window.history.pushState({}, '', ROUTES[next]);
@@ -238,7 +239,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
     }
   }
 
-  // Consumer prices from the existing mandi API.
+  // Load active products and farmer-configured selling prices.
   useEffect(() => {
     let controller;
     let initial = true;
@@ -252,7 +253,12 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         const result = await fetchPrices('/api/gurgaon/catalog', signal, accessToken);
         if (signal.aborted) return;
         if (result.role !== 'consumer') throw new Error('Consumer account verification failed.');
-        setItems(makeItems(result.commodities || []));
+        if (!Array.isArray(result.products)) {
+          throw new Error('Invalid product catalogue.');
+        }
+
+        setItems(makeItems(result.products));
+
         if (manualRefresh.current) setRefreshStatus('Prices refreshed.');
       } catch (err) {
         if (!signal.aborted) {
@@ -275,20 +281,36 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   }, [cart, storageKey]);
 
   const categories = useMemo(() => ['All', ...new Set(items.map(i => i.category))], [items]);
-  const markets = useMemo(() => ['All', ...new Set(items.map(i => i.market))], [items]);
 
   const products = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter(item => {
-      const hay = [item.en, item.hi, item.alias, item.market, item.variety, item.grade]
-        .filter(Boolean).join(' ').toLowerCase();
-      return (category === 'All' || item.category === category)
-        && (market === 'All' || item.market === market)
-        && (!q || hay.includes(q));
-    });
-  }, [items, search, category, market]);
 
-  useEffect(() => setLimit(12), [search, category, market]);
+    const q = search.trim().toLowerCase();
+
+    return items.filter(item => {
+
+      const hay = [
+        item.en,
+        item.hi,
+        item.alias,
+        item.category
+      ]
+
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+      return (
+        category === 'All' ||
+        item.category === category
+      ) && (
+          !q || hay.includes(q)
+        );
+
+    });
+
+  }, [items, search, category]);
+
+  useEffect(() => setLimit(12), [search, category]);
 
   const productMap = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const cartLines = useMemo(
@@ -369,7 +391,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         return {
           error:
             `${previous.commodity_name} is no longer ` +
-            'available in the same mandi, variety or grade. ' +
+            'available in the store. ' +
             'Please select products from the store.',
         };
       }
@@ -491,7 +513,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         .then(body => {
           if (!controller.signal.aborted) setPlaces(toPlaces(body?.[0]?.PostOffice || []).slice(0, 8));
         })
-        .catch(() => {});
+        .catch(() => { });
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [lookupText, activeField, screen, reviewed]);
@@ -593,7 +615,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
           try {
             window.sessionStorage.removeItem(pendingKey);
-          } catch {}
+          } catch { }
 
           setReviewed(false);
           setRevision(v => v + 1);
@@ -615,7 +637,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
       try {
         window.localStorage.removeItem(storageKey);
         window.sessionStorage.removeItem(pendingKey);
-      } catch {}
+      } catch { }
 
       navigate('shop');
 
@@ -688,38 +710,45 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
             <View style={styles.heroInner}>
 
-                  <View style={styles.eyebrow}>
-                    <View style={styles.eyebrowDot} />
-                    <Text style={styles.eyebrowText}>GURGAON · LIVE MANDI PRICES</Text>
-                  </View>
-                  <Text style={[styles.heroTitle, small && { fontSize: 30 }]}>
-                    Freshness in every basket.
-                  </Text>
+              <View style={styles.eyebrow}>
+                <View style={styles.eyebrowDot} />
+                <Text style={styles.eyebrowText}>FARM FRESH · LOCALLY GROWN</Text>
+              </View>
+              <Text style={[styles.heroTitle, small && { fontSize: 30 }]}>
+                Fresh from the Farm, Straight to Your Doorstep.
+              </Text>
+              <Text style={{ color: '#DCE8D5', fontSize: 15, lineHeight: 23, maxWidth: 600, marginVertical: 8, textAlign: 'center' }}>
+                Enjoy fresh, seasonal fruits and vegetables directly from your local farmer. Bringing nature's goodness closer to your home.
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+                <ActionButton title="Shop Fresh Produce" onPress={() => productsHeading.current?.scrollIntoView({ block: 'start' })} />
+                <ActionButton secondary title="Explore Products" onPress={() => categoriesSection.current?.scrollIntoView({ block: 'start' })} />
+              </View>
 
 
-                  <View style={[styles.searchBox, { marginVertical: 14 }]}>
-                    <SearchIcon size={20} />
-                    <TextInput
-                      accessibilityLabel="Search by product, mandi or variety"
-                      value={search}
-                      onChangeText={setSearch}
-                      placeholder="Search apple, tomato, सेब, टमाटर…"
-                      placeholderTextColor={colors.faint}
-                      style={styles.searchInput}
-                    />
-                    {search ? (
-                      <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
-                        <CloseIcon size={18} />
-                      </Pressable>
-                    ) : null}
+              <View style={[styles.searchBox, { marginVertical: 14 }]}>
+                <SearchIcon size={20} />
+                <TextInput
+                  accessibilityLabel="Search for fresh produce"
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Search for fresh produce..."
+                  placeholderTextColor={colors.faint}
+                  style={styles.searchInput}
+                />
+                {search ? (
+                  <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
+                    <CloseIcon size={18} />
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={styles.trustRow}>
+                {['✓ Farm Fresh', '✓ Locally Grown', '✓ Farmer-Direct Prices', '✓ Doorstep Delivery'].map(label => (
+                  <View key={label} style={styles.trustChip}>
+                    <Text style={styles.trustText}>{label}</Text>
                   </View>
-                  <View style={styles.trustRow}>
-                    {['✓ Mandi-linked prices', '✓ Cash on delivery', '✓ Updated every 5 min'].map(label => (
-                      <View key={label} style={styles.trustChip}>
-                        <Text style={styles.trustText}>{label}</Text>
-                      </View>
-                    ))}
-                  </View>
+                ))}
+              </View>
 
             </View>
           </View>
@@ -728,9 +757,9 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
         <View style={styles.container}>
           {(screen === 'shop' || screen === 'orders') && (
             <WelcomeCard
-              badge={colors.green600} label="RETAILER" name={firstName}
-              title={screen === 'orders' ? 'My orders' : 'Shop fresh today'}
-              intro={screen === 'orders' ? 'Track deliveries and reorder your favourites in one tap.' : 'Mandi-linked prices, packed and delivered to your door.'}
+              badge={colors.green600} label="FARM STORE" name={firstName}
+              title={screen === 'orders' ? 'My orders' : 'Fresh Picks for Your Kitchen'}
+              intro={screen === 'orders' ? 'Track deliveries and reorder your favourites in one tap.' : 'Discover fresh, seasonal produce for your everyday needs.'}
             />
           )}
           {screen === 'orders' && (
@@ -767,7 +796,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
 
               <Text style={styles.muted}>
                 Your order has been submitted successfully.
-                The Owner will review it.
+                Your farmer will confirm it shortly.
               </Text>
 
               <ActionButton
@@ -779,12 +808,11 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
           )}
           {screen === 'shop' && (
             <>
-              <CatalogFilters label="Category" options={categories} value={category} onSelect={setCategory} />
-              {markets.length > 2 && <CatalogFilters label="Mandi" options={markets} value={market} onSelect={setMarket} />}
+              <View ref={categoriesSection}><CatalogFilters label="Category" options={categories} value={category} onSelect={setCategory} /></View>
 
               <View style={styles.between}>
                 <View>
-                  <Text style={styles.sectionTitle}>Shop Products</Text>
+                  <Text ref={productsHeading} style={styles.sectionTitle}>Explore Fresh Produce</Text>
                   <Text style={styles.muted}>{products.length} products available</Text>
                   {refreshStatus === 'Prices refreshed.' && <Text accessibilityLiveRegion="polite" style={styles.muted}>{refreshStatus}</Text>}
                 </View>
@@ -797,16 +825,16 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                       setRefreshStatus('Refreshing…');
                       setRevision(v => v + 1);
                     }} />
-                <View style={styles.toggle}>
-                  {['grid', 'list'].map(mode => (
-                    <Pressable key={mode} onPress={() => setLayout(mode)}
-                      style={[styles.toggleBtn, layout === mode && styles.toggleOn]}>
-                      <Text style={[styles.toggleText, layout === mode && { color: '#fff' }]}>
-                        {mode === 'grid' ? 'Grid' : 'List'}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                  <View style={styles.toggle}>
+                    {['grid', 'list'].map(mode => (
+                      <Pressable key={mode} onPress={() => setLayout(mode)}
+                        style={[styles.toggleBtn, layout === mode && styles.toggleOn]}>
+                        <Text style={[styles.toggleText, layout === mode && { color: '#fff' }]}>
+                          {mode === 'grid' ? 'Grid' : 'List'}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               </View>
             </>
@@ -844,7 +872,22 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                   <Text style={{ fontSize: 40 }}>🔍</Text>
                   <Text style={styles.strong}>No matching products found</Text>
                   <Text style={styles.muted}>Try a different search or filter.</Text>
-                  {(search || category !== 'All' || market !== 'All') ? <ActionButton secondary title="Clear filters" onPress={() => { setSearch(''); setCategory('All'); setMarket('All'); }} /> : null}
+                  {(search || category !== 'All') ? (
+
+                    <ActionButton
+
+                      secondary
+
+                      title="Clear filters"
+
+                      onPress={() => {
+                        setSearch('');
+                        setCategory('All');
+                      }}
+
+                    />
+
+                  ) : null}
                 </View>
               )}
             </View></Reveal>
@@ -867,7 +910,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                   <Text style={{ fontSize: 52 }}>🧺</Text>
                   <Text style={styles.sectionTitle}>Your cart is empty</Text>
                   <Text style={styles.muted}>Add fresh produce to get started.</Text>
-                  <ActionButton title="Shop Products" onPress={() => navigate('shop')} />
+                  <ActionButton title="Explore Fresh Produce" onPress={() => navigate('shop')} />
                 </View>
               )}
 
@@ -882,16 +925,10 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                     <>
                       <View style={styles.cartRow}>
                         <View style={styles.cartEmojiBox}>
-                          <Text style={styles.cartEmoji}>{productIcon(line.item)}</Text>
+                          <ProductPhoto item={line.item} compact />
                         </View>
                         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                           <Text style={styles.cartName}>{line.item.en}</Text>
-                          <Text style={styles.muted}>📍 {line.item.market}</Text>
-                          {(line.item.variety || line.item.grade) ? (
-                            <Text style={styles.muted}>
-                              {[line.item.variety, line.item.grade].filter(Boolean).join(' · ')}
-                            </Text>
-                          ) : null}
                           <Text style={styles.muted}>{money(line.item.price)} / kg × {line.qty} kg</Text>
                         </View>
                         <Text style={styles.lineTotal}>
@@ -1121,6 +1158,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
             </>
           )}
         </View>
+        {screen === 'shop' && <Text style={[styles.muted, { textAlign: 'center', marginTop: 24 }]}>Connecting Local Farms with Local Families.</Text>}
       </ScrollView>
 
       {/* Floating cart bar */}

@@ -182,9 +182,6 @@ export default function ConsumerOrders({
             product_id,
             commodity_name,
             commodity_group,
-            market_name,
-            variety,
-            grade,
             quantity_kg,
             unit_price_paise,
             line_total_paise
@@ -426,14 +423,6 @@ export default function ConsumerOrders({
                   <Text style={styles.strong}>
                     {item.commodity_name}
                     {' × '}{item.quantity_kg} kg
-                  </Text>
-
-                  <Text style={styles.muted}>
-                    {[
-                      item.market_name,
-                      item.variety,
-                      item.grade,
-                    ].filter(Boolean).join(' · ')}
                   </Text>
 
                   <Text style={styles.muted}>

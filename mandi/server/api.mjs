@@ -19,6 +19,9 @@ import { placeRetailOrder } from './orders.mjs';
 import { indiaToday, validPrice } from './utils.mjs';
 
 import { DISPLAY_NAMES } from './commodities.mjs';
+import {
+  loadRetailCatalogue
+} from './retail-catalogue.mjs';
 
 import {
   calculatePrice,
@@ -226,6 +229,24 @@ export async function gurgaonApi(req, res) {
   }
 
   try {
+    if (url.pathname === '/api/gurgaon/owner-references') {
+      if (role !== 'owner') {
+        return send(res, 403, { error: 'Owner access required.' });
+      }
+
+      if (req.method !== 'GET') {
+        return send(res, 405, { error: 'Use GET.' });
+      }
+
+      const [doc, rows, settings] = await Promise.all([
+        loadDistrict(),
+        preview(true),
+        loadPricingSettings(),
+      ]);
+      const result = toResponse(doc, rows, 'owner', settings, null, 12);
+      return send(res, 200, { role: 'owner', commodities: result.commodities });
+    }
+
     if (url.pathname === '/api/gurgaon/orders') {
       if (role !== 'consumer') {
         return send(res, 403, { error: 'Consumer access required.' });
@@ -241,22 +262,7 @@ export async function gurgaonApi(req, res) {
         const result = await placeRetailOrder(
           req,
           identity,
-          async () => {
-            const [doc, liveRows, settings] =
-              await Promise.all([
-                loadDistrict(),
-                preview(true),
-                loadPricingSettings(),
-              ]);
-
-            return toResponse(
-              doc,
-              liveRows,
-              'consumer',
-              settings,
-              null
-            ).commodities;
-          }
+          loadRetailCatalogue
         );
 
         return send(res, 200, result);
@@ -285,6 +291,34 @@ export async function gurgaonApi(req, res) {
 
     if (req.method !== 'GET') {
       return send(res, 405, { error: 'Use GET.' });
+    }
+
+    if (url.pathname === '/api/gurgaon/catalog') {
+
+      const products = await loadRetailCatalogue();
+
+      return send(res, 200, {
+
+        role: 'consumer',
+
+        unit: 'INR/KG',
+
+        products: products.map(p => ({
+
+          id: p.product_id,
+
+          key: p.commodity_key,
+
+          name: p.commodity_name,
+
+          category: p.commodity_group,
+
+          price_paise: p.unit_price_paise
+
+        }))
+
+      });
+
     }
 
     if (url.pathname === '/api/gurgaon/live') {

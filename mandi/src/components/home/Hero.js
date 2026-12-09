@@ -124,6 +124,16 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
     else if (k === 'Escape') setFocus(false);
   };
 
+  const coverage = useMemo(() => {
+    const tracked = new Set();
+    const reportedToday = new Set();
+    for (const item of items) {
+      tracked.add(item.key);
+      if (item.isToday) reportedToday.add(item.key);
+    }
+    return { total: tracked.size, today: reportedToday.size };
+  }, [items]);
+
   const marketHighlights = useMemo(() => {
     if (!items.length) return { gainer: null, loser: null };
     let gainer = null;
@@ -192,7 +202,7 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
             </Pressable>
           </View>
 
-          {voiceError && <Text accessibilityRole="alert" style={styles.sub}>{voiceError}</Text>}
+          {Boolean(voiceError) && <Text accessibilityRole="alert" style={styles.sub}>{voiceError}</Text>}
           {open && !voiceError && (
             <View style={styles.drop}>
               {results.length === 0 ? (
@@ -242,13 +252,13 @@ export default function Hero({ items, lang, onSelect, selectedId, children, load
 
             {/* Live Market Pulse Cards */}
             <View style={styles.pulseGrid}>
-              {!narrow && <View style={styles.pulseCard}>
+              <View style={styles.pulseCard}>
                 <Text style={styles.pulseLabel}>ACTIVE COVERAGE</Text>
-                <Text style={styles.pulseVal}>
-                  {new Set(items.map(i => i.key)).size} Commodities
+                <Text style={styles.pulseVal}>{coverage.today} reported today</Text>
+                <Text style={styles.pulseMeta}>
+                  {coverage.total} {coverage.total === 1 ? 'commodity' : 'commodities'} tracked
                 </Text>
-                <Text style={styles.pulseMeta}>Agmarknet &amp; Data.gov.in</Text>
-              </View>}
+              </View>
 
               {marketHighlights.gainer && (
                 <Pressable onPress={() => pick(marketHighlights.gainer)} style={styles.pulseCard}>

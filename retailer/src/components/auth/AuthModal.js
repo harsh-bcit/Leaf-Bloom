@@ -45,7 +45,7 @@ function RoleCheckbox({ label, desc, checked, onPress }) {
   );
 }
 
-export default function AuthModal({ visible, onClose, onAuthenticated }) {
+export default function AuthModal({ visible, onClose, onAuthenticated, ownerOnly = false }) {
   const { signIn, signUp, resetPassword } = useAuth();
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
@@ -139,7 +139,7 @@ export default function AuthModal({ visible, onClose, onAuthenticated }) {
                 <Text style={styles.sub}>
                   {mode === 'forgot'
                     ? 'Enter your email to receive a reset link'
-                    : 'Leaf & Bloom · Gurgaon Mandi Tracker'}
+                    : 'Leaf & Bloom · Farm to Home'}
                 </Text>
               </View>
               <Pressable
@@ -157,9 +157,11 @@ export default function AuthModal({ visible, onClose, onAuthenticated }) {
                 <Pressable style={[styles.tab, mode === 'login' && styles.tabActive]} onPress={() => reset('login')}>
                   <Text style={[styles.tabText, mode === 'login' && styles.tabTextActive]}>Login</Text>
                 </Pressable>
-                <Pressable style={[styles.tab, mode === 'signup' && styles.tabActive]} onPress={() => reset('signup')}>
-                  <Text style={[styles.tabText, mode === 'signup' && styles.tabTextActive]}>Sign up</Text>
-                </Pressable>
+                {!ownerOnly && (
+                  <Pressable style={[styles.tab, mode === 'signup' && styles.tabActive]} onPress={() => reset('signup')}>
+                    <Text style={[styles.tabText, mode === 'signup' && styles.tabTextActive]}>Sign up</Text>
+                  </Pressable>
+                )}
               </View>
             )}
 

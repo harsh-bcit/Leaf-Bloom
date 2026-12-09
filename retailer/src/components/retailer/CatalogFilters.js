@@ -3,7 +3,6 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { styles } from './retailerStyles';
 
 export default memo(function CatalogFilters({ label, options, value, onSelect }) {
-  const mandi = label === 'Mandi';
   return (
     <View>
       <Text style={styles.filterHeading}>{label.toUpperCase()}</Text>
@@ -13,9 +12,9 @@ export default memo(function CatalogFilters({ label, options, value, onSelect })
           return (
             <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected }}
               onPress={() => onSelect(option)}
-              style={[styles.filter, mandi && styles.filterAlt, selected && (mandi ? styles.filterActiveAlt : styles.filterActive)]}>
+              style={[styles.filter, selected && styles.filterActive]}>
               <Text style={[styles.filterText, selected && styles.white]}>
-                {mandi && option === 'All' ? 'All Mandis' : option}
+                {option}
               </Text>
             </Pressable>
           );
