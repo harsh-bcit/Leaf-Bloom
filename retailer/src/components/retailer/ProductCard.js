@@ -1,5 +1,6 @@
 import React, { memo, useState } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
+import { getProductImageUrl } from '../../services/products';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../../theme';
 import { styles } from './retailerStyles';
@@ -23,17 +24,35 @@ export function productIcon(item) {
 }
 
 const imageExtensions = ['webp', 'png', 'jpg', 'jpeg'];
-const photoAliases = { capsicum: 'green-capsicum', grapes: 'green-grapes', 'mango-raw-ripe': 'mango' };
+const photoAliases = {
+  'bajra-pearl-millet-cumbu': 'bajra',
+  'barley-jau': 'barley',
+  capsicum: 'green-capsicum',
+  'chikoos-sapota': 'chikoo',
+  grapes: 'green-grapes',
+  'green-chili': 'green-chilli',
+  'karbuja-musk-melon': 'muskmelon',
+  'long-melon-kakri': 'long-melon',
+  'mango-raw-ripe': 'raw-green-mango',
+  'mousambi-sweet-lime': 'sweet-lime',
+  onion: 'red-onion',
+  'paddy-common': 'paddy',
+  'pear-marasebu': 'pear',
+  radish: 'white-radish',
+  'ridgeguard-tori': 'ridge-gourd',
+};
 
 function ProductImage({ item, compact, listView, slug }) {
   const [index, setIndex] = useState(0);
   const alias = Object.hasOwn(photoAliases, slug) && photoAliases[slug];
-  const name = index < imageExtensions.length ? slug : alias;
-  if (!name || index >= imageExtensions.length * 2) {
+  const localIndex = index - (item.imagePath ? 1 : 0);
+  const uploaded = localIndex < 0;
+  const name = localIndex < imageExtensions.length ? (alias || slug) : (alias && slug);
+  if (!uploaded && (!name || localIndex >= imageExtensions.length * 2)) {
     return <Text style={[styles.productEmoji, compact && { fontSize: 34 }, listView && { fontSize: 44 }]}>{productIcon(item)}</Text>;
   }
 
-  const uri = '/products/' + name + '.' + imageExtensions[index % imageExtensions.length];
+  const uri = uploaded ? getProductImageUrl(item.imagePath) : '/products/' + name + '.' + imageExtensions[localIndex % imageExtensions.length];
   return (
     <Image key={uri} source={{ uri }} accessibilityLabel={item.en}
       resizeMode="contain" style={{ width: '100%', height: '100%' }}
@@ -44,7 +63,7 @@ function ProductImage({ item, compact, listView, slug }) {
 
 export function ProductPhoto({ item, compact = false, listView = false }) {
   const slug = String(item.key || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return <ProductImage key={slug} item={item} compact={compact} listView={listView} slug={slug} />;
+  return <ProductImage key={JSON.stringify([slug, item.imagePath])} item={item} compact={compact} listView={listView} slug={slug} />;
 }
 
 export function ActionButton({ title, onPress, secondary = false, disabled = false, large = false }) {

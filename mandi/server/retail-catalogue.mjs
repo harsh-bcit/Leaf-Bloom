@@ -8,11 +8,19 @@ export function resolveRetailProducts(
   rules,
   doc,
   rows,
-  today = indiaToday()
+  today = indiaToday(),
+  masterProducts = [],
+  governmentLinks = []
 ) {
 
   const refs = new Map();
-  const groups = new Map();
+  const masters = new Map(masterProducts.map(p => [p.product_key, p]));
+  const links = new Map();
+  for (const link of governmentLinks) {
+    if (link.match_status !== 'linked') continue;
+    if (!links.has(link.product_key)) links.set(link.product_key, new Set());
+    links.get(link.product_key).add(link.government_key);
+  }
 
 
   // Store latest valid government reference.
@@ -52,9 +60,6 @@ export function resolveRetailProducts(
     of Object.entries(doc.district || {})
   ) {
 
-    if (entry.group) {
-      groups.set(key, entry.group);
-    }
 
     for (
       const [date, quintal]
@@ -72,17 +77,6 @@ export function resolveRetailProducts(
 
   for (const row of rows) {
 
-    if (
-      !groups.has(row.commodity_key) &&
-      row.commodity_group
-    ) {
-
-      groups.set(
-        row.commodity_key,
-        row.commodity_group
-      );
-
-    }
 
     put(
       'market:' + marketIdentity(row),
@@ -102,6 +96,8 @@ export function resolveRetailProducts(
 
     const key = rule.commodity_key;
 
+    const master = masters.get(key);
+    if (!master) return [];
     const ref = refs.get(rule.reference_id);
 
 
@@ -112,7 +108,7 @@ export function resolveRetailProducts(
       ? Number(rule.manual_cost_paise)
 
       : rule.price_source === 'government' &&
-        ref?.key === key
+        ref && links.get(key)?.has(ref.key)
 
         ? ref.paise
         : null;
@@ -162,10 +158,12 @@ export function resolveRetailProducts(
 
       commodity_key: key,
 
-      commodity_name: rule.product_name,
-
-      commodity_group:
-        groups.get(key) || 'Uncategorized',
+      commodity_name: master.product_name,
+      commodity_group: master.category || 'Uncategorized',
+      hindi_name: master.hindi_name,
+      description: master.description,
+      image_path: rule.image_path,
+      unit: 'kg',
 
       market_name: 'Farm Store',
 
@@ -204,100 +202,35 @@ export async function loadRetailCatalogue() {
   }
 
 
-  const rules = [];
-
-
-  for (;;) {
-
-    const params = new URLSearchParams({
-
-      select: [
-        'commodity_key',
-        'product_name',
-        'is_active',
-        'price_source',
-        'reference_id',
-        'manual_cost_paise',
-        'markup_type',
-        'markup_value'
-      ].join(','),
-
-      is_active: 'eq.true',
-
-      order: 'commodity_key.asc',
-
-      limit: '500',
-
-      offset: String(rules.length)
-
-    });
-
-
-    const res = await fetch(
-
-      `${url}/rest/v1/retail_products?${params}`,
-
-      {
-
-        headers: {
-          apikey: key,
-          Accept: 'application/json'
-        },
-
+  async function readTable(table, select, order, filters = {}) {
+    const rows = [];
+    for (;;) {
+      const params = new URLSearchParams({ select, order, ...filters, limit: '500', offset: String(rows.length) });
+      const response = await fetch(url + '/rest/v1/' + table + '?' + params, {
+        headers: { apikey: key, Accept: 'application/json' },
         cache: 'no-store',
-
-        signal: AbortSignal.timeout(15000)
-
-      }
-
-    );
-
-
-    if (!res.ok) {
-
-      throw new Error(
-        'Retail products query failed'
-      );
-
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw new Error('Catalogue query failed for ' + table);
+      const page = await response.json();
+      if (!Array.isArray(page)) throw new Error('Invalid catalogue response');
+      if (!page.length) return rows;
+      rows.push(...page);
     }
-
-
-    const page = await res.json();
-
-
-    if (!Array.isArray(page)) {
-
-      throw new Error(
-        'Invalid retail products response'
-      );
-
-    }
-
-
-    if (!page.length) break;
-
-
-    rules.push(...page);
-
   }
 
-
+  const rules = await readTable('retail_products',
+    'commodity_key,is_active,price_source,reference_id,manual_cost_paise,markup_type,markup_value,image_path',
+    'commodity_key.asc', { is_active: 'eq.true' });
   if (!rules.length) return [];
 
-
-  const [doc, rows] = await Promise.all([
-
-    loadDistrict(),
-
-    preview(true)
-
+  const automatic = rules.some(rule => rule.price_source === 'government');
+  const [masters, links, doc, rows] = await Promise.all([
+    readTable('products', 'product_key,product_name,category,hindi_name,description', 'product_key.asc'),
+    automatic ? readTable('product_government_links', 'product_key,government_key,match_status',
+      'product_key.asc,government_key.asc', { match_status: 'eq.linked' }) : [],
+    automatic ? loadDistrict() : { district: {} },
+    automatic ? preview(true) : [],
   ]);
-
-
-  return resolveRetailProducts(
-    rules,
-    doc,
-    rows
-  );
-
+  return resolveRetailProducts(rules, doc, rows, indiaToday(), masters, links);
 }

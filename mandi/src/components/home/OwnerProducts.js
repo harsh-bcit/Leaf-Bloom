@@ -18,6 +18,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import Skeleton from '../common/Skeleton';
 import { useConfirm } from './ui';
+import AddCustomProduct from './AddCustomProduct';
+import ProductImageEditor from './ProductImageEditor';
+import { loadMasterProducts } from '../../services/products';
 import { supabase } from '../../lib/supabase';
 import { colors, font, fontDisplay, shadow, MAX_W } from '../../theme';
 
@@ -202,6 +205,18 @@ export default function OwnerProducts({
       }
     : {};
 
+  const [masterProducts, setMasterProducts] = useState([]);
+  const [governmentLinks, setGovernmentLinks] = useState([]);
+  const [addingProduct, setAddingProduct] = useState(false);
+
+  function applyCatalogue(result) {
+    const settings = Object.fromEntries(result.settings.map(row => [row.commodity_key, row]));
+    setMasterProducts(result.products);
+    setGovernmentLinks(result.links);
+    setSaved(settings);
+    return settings;
+  }
+
   const [saved, setSaved] = useState({});
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -234,25 +249,8 @@ export default function OwnerProducts({
 
       try {
 
-        const { data, error } = await supabase
-          .from('retail_products')
-          .select('*');
-
-        if (error) throw error;
-
-        if (alive) {
-
-          setSaved(
-            Object.fromEntries(
-              (data || []).map(r => [
-                r.commodity_key,
-                r
-              ])
-            )
-          );
-
-        }
-
+        const result = await loadMasterProducts();
+        if (alive) applyCatalogue(result);
       } catch (e) {
 
         if (alive) {
@@ -283,35 +281,10 @@ export default function OwnerProducts({
   // CREATE UNIQUE PRODUCT LIST
   // ==========================================
 
-  const products = useMemo(() => {
-
-    const map = new Map(
-      commodities.map(c => [c.key, c])
-    );
-
-    for (const r of Object.values(saved)) {
-
-      if (!map.has(r.commodity_key)) {
-
-        map.set(r.commodity_key, {
-
-          key: r.commodity_key,
-          commodity: r.product_name
-
-        });
-
-      }
-
-    }
-
-    return [...map.values()].sort(
-      (a, b) =>
-        String(a.commodity).localeCompare(
-          String(b.commodity)
-        )
-    );
-
-  }, [commodities, saved]);
+  const products = useMemo(() => masterProducts.map(p => ({
+    key: p.product_key, commodity: p.product_name, group: p.category,
+    hindiName: p.hindi_name, description: p.description,
+  })).sort((a, b) => a.commodity.localeCompare(b.commodity)), [masterProducts]);
 
 
   const list = products.filter(p =>
@@ -332,10 +305,19 @@ export default function OwnerProducts({
   // RESOLVE SELECTED GOVERNMENT PRICE
   // ==========================================
 
-  const refs = useMemo(
-    () => referenceOptions(product),
-    [product]
-  );
+  const linkedKeys = useMemo(() => new Set(governmentLinks
+    .filter(link => link.product_key === selected && link.match_status === 'linked')
+    .map(link => link.government_key)), [governmentLinks, selected]);
+  const refs = useMemo(() => {
+    const choices = new Map();
+    for (const commodity of commodities) {
+      if (linkedKeys.has(commodity.key)) {
+        for (const ref of referenceOptions(commodity)) choices.set(ref.id, ref);
+      }
+    }
+    return [...choices.values()].sort((a, b) =>
+      b.date.localeCompare(a.date) || a.priority - b.priority || a.id.localeCompare(b.id));
+  }, [commodities, linkedKeys]);
 
   const referenceId =
     draft?.referenceId ||
@@ -417,6 +399,7 @@ export default function OwnerProducts({
 
 
   function select(p) {
+    setAddingProduct(false);
 
     setSelected(p.key);
     setDraft(toDraft(saved[p.key]));
@@ -679,8 +662,8 @@ export default function OwnerProducts({
         ? refs
         : refs.filter(r => r.id === referenceId).slice(0, 1));
   const editing = !!draft && !!product;
-  const showList = desktop || !editing;
-  const showEditor = desktop || editing;
+  const showList = desktop || (!editing && !addingProduct);
+  const showEditor = desktop || editing || addingProduct;
 
   const seg = (options, value, onChange) => (
     <View style={s.seg}>
@@ -789,6 +772,9 @@ export default function OwnerProducts({
             {showList && (<View style={[s.card, desktop ? s.leftColumn : s.mobileColumn]}>
 
               <View style={s.listHead}>
+                <Pressable disabled={saving} onPress={() => { setAddingProduct(true); setMessage(''); }} style={s.save}>
+                  <Text style={s.saveText}>+ Add Product</Text>
+                </Pressable>
 
                 <TextInput
                   value={search}
@@ -894,7 +880,18 @@ export default function OwnerProducts({
 
             {showEditor && (<View style={[s.card, desktop ? s.rightColumn : [s.mobileColumn, { overflow: 'visible' }]]}>
 
-              {!draft || !product ? (
+              {addingProduct ? (
+                <ScrollView keyboardShouldPersistTaps="handled">
+                  <AddCustomProduct onClose={() => setAddingProduct(false)} onCreated={async (key, alreadyExists, uploadWarning) => {
+                    const settings = applyCatalogue(await loadMasterProducts());
+                    setSearch('');
+                    setSelected(key);
+                    setDraft(toDraft(settings[key]));
+                    setAddingProduct(false);
+                    setMessage(uploadWarning || (alreadyExists ? 'This product already exists. Opened existing settings.' : 'Product created. Configure pricing and visibility.'));
+                  }} />
+                </ScrollView>
+              ) : !draft || !product ? (
 
                 <View style={s.emptyEditor}>
                   <Text style={{ fontSize: 40 }}>🌿</Text>
@@ -946,13 +943,24 @@ export default function OwnerProducts({
                     style={desktop ? { flex: 1, minHeight: 0 } : undefined}
                   >
                     <View style={s.editBody}>
+                      <ProductImageEditor
+                        key={selected}
+                        productKey={selected}
+                        configured={Boolean(saved[selected])}
+                        imagePath={saved[selected]?.image_path}
+                        onUpdated={row => setSaved(previous => ({
+                          ...previous,
+                          [row.commodity_key]: { ...previous[row.commodity_key], image_path: row.image_path },
+                        }))}
+                      />
 
                       {/* 1 · BASE PRICE */}
 
                       <View style={s.section}>
                         <Text style={s.step}>1 · BASE PRICE</Text>
 
-                        {radioCard(
+                        {!linkedKeys.size && <Text style={s.note}>Government pricing is not available for this product. Use manual pricing.</Text>}
+                        {(linkedKeys.size > 0 || draft.source === 'government') && radioCard(
                           draft.source === 'government',
                           'Government mandi price',
                           'Follows the latest reported modal price and updates on its own.',

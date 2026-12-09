@@ -58,7 +58,9 @@ export function makeItems(products = []) {
 
         en: p.name,
 
-        hi: translation || p.name,
+        hi: p.hindi_name || translation || p.name,
+        description: p.description,
+        imagePath: p.image_path,
 
         alias: alias || '',
 

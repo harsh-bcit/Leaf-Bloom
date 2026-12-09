@@ -313,6 +313,10 @@ export async function gurgaonApi(req, res) {
 
           category: p.commodity_group,
 
+          hindi_name: p.hindi_name,
+          description: p.description,
+          image_path: p.image_path,
+          unit: p.unit,
           price_paise: p.unit_price_paise
 
         }))
