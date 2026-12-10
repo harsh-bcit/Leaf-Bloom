@@ -125,8 +125,7 @@ export const ProductCard = memo(
     item,
     quantity,
     onChange,
-    listView,
-    width
+    listView
   }) {
 
     return (
@@ -136,9 +135,7 @@ export const ProductCard = memo(
         styles.product,
 
         {
-          width: listView
-            ? '100%'
-            : width
+          width: '100%', minWidth: 0
         },
 
         listView && styles.listProduct,

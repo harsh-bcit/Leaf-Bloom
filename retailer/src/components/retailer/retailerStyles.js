@@ -85,7 +85,7 @@ export const styles = StyleSheet.create({
   pageTitle: { color: colors.forest800, fontSize: 34, fontWeight: '600', letterSpacing: -0.6, fontFamily: fontDisplay.family },
 
   // products
-  productGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch' },
+  productGrid: { display: 'grid', gap: 12, alignItems: 'stretch' },
   product: {
     justifyContent: 'space-between',
     backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.line,

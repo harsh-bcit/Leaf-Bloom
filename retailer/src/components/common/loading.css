@@ -28,3 +28,9 @@
 .lb-hero-stats .lb-lines{gap:7px}
 .lb-hero-stats .lb-shape{background:rgba(255,255,255,.18)}
 .lb-hero-chips .lb-placeholder:after,.lb-hero-stats .lb-placeholder:after{opacity:.23}
+
+.lb-product{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.lb-product .lb-placeholder{width:100%}
+@media(max-width:1023px){.lb-product{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:767px){.lb-product{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:450px){.lb-product{grid-template-columns:minmax(0,1fr)}}

@@ -15,7 +15,7 @@ import {
 import { getStatesOfCountry } from 'country-state-city/lib/state';
 import { getAllStatesWithDistricts } from 'india-state-district';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, fontDisplay, MAX_W } from '../../theme';
+import { colors, fontDisplay } from '../../theme';
 import { fetchPrices, makeItems } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../common/Icons';
@@ -901,10 +901,7 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
     if (typeof window !== 'undefined') window.location.replace('/');
   }
 
-  const [gridW, setGridW] = useState(0);
-  const avail = gridW || Math.min(width, MAX_W) - 32;
-  const columns = avail >= 1000 ? 5 : avail >= 800 ? 4 : avail >= 600 ? 3 : avail >= 308 ? 2 : 1;
-  const productWidth = Math.floor((avail - (columns - 1) * 12) / columns);
+  const columns = width <= 450 ? 1 : width < 768 ? 2 : width < 1024 ? 3 : 4;
   const firstName = (user?.user_metadata?.full_name || user?.email || '').split(/[ @]/)[0];
 
   return (
@@ -1068,16 +1065,15 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
             </View>
           ) : null}
 
-          {screen === 'shop' && loading && !items.length && <Skeleton type={layout === 'list' ? 'cart' : 'product'} width={productWidth} count={columns * 2} />}
+          {screen === 'shop' && loading && !items.length && <Skeleton type={layout === 'list' ? 'cart' : 'product'} count={columns * 2} />}
           {(screen === 'cart' || screen === 'checkout') && loading && !items.length && cartLines.length > 0 && <Skeleton type="cart" count={Math.min(cartLines.length, 4)} />}
 
           {screen === 'shop' && (!loading || items.length > 0) && (
-            <Reveal><View style={styles.productGrid} onLayout={e => setGridW(Math.floor(e.nativeEvent.layout.width))}>
+            <Reveal><View style={[styles.productGrid, { gridTemplateColumns: `repeat(${layout === 'list' ? 1 : columns}, minmax(0, 1fr))` }]}>
               {products.slice(0, limit).map(item => (
                 <ProductCard
                   key={item.id}
                   item={item}
-                  width={productWidth}
                   listView={layout === 'list'}
                   quantity={cart[item.id] || 0}
                   onChange={changeQty}

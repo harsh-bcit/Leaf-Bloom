@@ -11,7 +11,7 @@ function formatUpdated(date) {
 
 export const useCols = () => {
   const { width } = useWindowDimensions();
-  return width < 380 ? 1 : width < 680 ? 2 : width < 980 ? 3 : 4;
+  return width <= 450 ? 1 : width < 768 ? 2 : width < 1024 ? 3 : 4;
 };
 
 const CATEGORY_META = {
@@ -301,9 +301,9 @@ export default function LiveBoard({ items, feed, lang, onSelect, selectedId }) {
             <View style={[styles.secRuleAccent, { backgroundColor: sec.meta.accent }]} />
           </View>
 
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -gap / 2 }}>
+          <View style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
             {sec.list.map((it) => (
-              <View key={it.id} style={{ width: `${100 / cols}%`, padding: gap / 2 }}>
+              <View key={it.id} style={{ width: '100%', minWidth: 0 }}>
                 <PriceCard
                   item={it}
                   lang={lang}
