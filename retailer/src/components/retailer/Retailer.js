@@ -10,7 +10,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, Image, TextInput, Pressable, ScrollView, StyleSheet,
-  useWindowDimensions,
+  useWindowDimensions, ActivityIndicator,
 } from 'react-native';
 import { getStatesOfCountry } from 'country-state-city/lib/state';
 import { getAllStatesWithDistricts } from 'india-state-district';
@@ -391,6 +391,37 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
   }, [items, search, category]);
 
   useEffect(() => setLimit(12), [search, category]);
+
+  const moreRef = useRef(null);
+  const showMore = useCallback(() => {
+    setLimit(current => current === limit ? Math.min(current + 12, products.length) : current);
+  }, [limit, products.length]);
+
+  useEffect(() => {
+    const target = moreRef.current;
+    if (screen !== 'shop' || !target) return;
+    let timer;
+    let observer;
+    let active = true;
+    const startLoading = () => {
+      if (!active || timer !== undefined) return;
+      observer?.disconnect();
+      timer = setTimeout(showMore, 2000);
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      startLoading();
+    } else {
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) startLoading();
+      });
+      observer.observe(target);
+    }
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [screen, showMore, search, category, layout]);
 
   const productMap = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
   const cartLines = useMemo(
@@ -1080,8 +1111,8 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
                 />
               ))}
               {products.length > limit && (
-                <View style={{ width: '100%', alignItems: 'center' }}>
-                  <ActionButton secondary title={'Show more (' + (products.length - limit) + ')'} onPress={() => setLimit(n => n + 12)} />
+                <View ref={moreRef} style={{ gridColumn: '1 / -1', width: '100%', alignItems: 'center', paddingVertical: 12 }}>
+                  <ActivityIndicator color={colors.forest800} accessibilityLabel="Loading more products" />
                 </View>
               )}
               {!loading && !error && !products.length && (
