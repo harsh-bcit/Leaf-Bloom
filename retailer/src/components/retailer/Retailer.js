@@ -971,12 +971,6 @@ export default function Retailer({ requestLogin, intent, clearIntent, preview = 
               <Text style={{ color: '#DCE8D5', fontSize: 15, lineHeight: 23, maxWidth: 600, marginVertical: 8, textAlign: 'center' }}>
                 Enjoy fresh, seasonal fruits and vegetables directly from your local farmer. Bringing nature's goodness closer to your home.
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
-                <ActionButton title="Shop Fresh Produce" onPress={() => productsHeading.current?.scrollIntoView({ block: 'start' })} />
-                <ActionButton secondary title="Explore Products" onPress={() => categoriesSection.current?.scrollIntoView({ block: 'start' })} />
-              </View>
-
-
               <ProduceSearch
                 items={items}
                 value={search}
