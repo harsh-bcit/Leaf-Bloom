@@ -28,7 +28,7 @@ export const styles = StyleSheet.create({
   white: { color: '#FFFFFF', fontWeight: '700', fontFamily: font.family },
 
   // hero
-  hero: { position: 'relative', width: '100%' },
+  hero: { position: 'relative', width: '100%', zIndex: 5 },
   heroInner: {
     width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 16,
     paddingTop: 40, paddingBottom: 34, alignItems: 'center',
@@ -47,16 +47,6 @@ export const styles = StyleSheet.create({
     textAlign: 'center', fontFamily: fontDisplay.family,
   },
   
-  searchBox: {
-    width: '100%', maxWidth: 640, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#fff', borderRadius: 40, paddingHorizontal: 20, paddingVertical: 4,
-    boxShadow: shadow.search,
-  },
-  searchInput: {
-    flex: 1, paddingVertical: 14, color: colors.ink, fontSize: 15, fontFamily: font.family,
-    outlineStyle: 'none',
-  },
-
   container: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', padding: 16, gap: 18 },
 
   // filters

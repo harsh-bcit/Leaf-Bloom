@@ -18,11 +18,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, fontDisplay } from '../../theme';
 import { fetchPrices, makeItems } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { SearchIcon, CloseIcon, UserIcon, LeafShape, BloomShape } from '../common/Icons';
+import { UserIcon, LeafShape, BloomShape } from '../common/Icons';
 
 import { styles } from './retailerStyles';
 import { ProductCard, ActionButton, Quantity, MAX_QTY, money, ProductPhoto } from './ProductCard';
 import CatalogFilters from './CatalogFilters';
+import ProduceSearch from './ProduceSearch';
 import RetailShell from '../common/RetailShell';
 import BillSummary from './BillSummary';
 import SavedAddresses from './SavedAddresses';
@@ -168,8 +169,12 @@ function Suggestions({ list, onPick, labelOf }) {
 
 /* ---------- screen ---------- */
 
-export default function Retailer({ requestLogin, intent, clearIntent }) {
-  const { user, accessToken, signOut } = useAuth();
+export default function Retailer({ requestLogin, intent, clearIntent, preview = false }) {
+  const auth = useAuth();
+  // Owner preview: browse the storefront exactly like a visitor, without ordering.
+  const user = preview ? null : auth.user;
+  const accessToken = preview ? null : auth.accessToken;
+  const signOut = auth.signOut;
   const storageKey = `leaf-bloom-retail-cart:${user?.id || 'guest'}`;
   const { width } = useWindowDimensions();
   const small = width < 560;
@@ -972,22 +977,12 @@ export default function Retailer({ requestLogin, intent, clearIntent }) {
               </View>
 
 
-              <View style={[styles.searchBox, { marginVertical: 14 }]}>
-                <SearchIcon size={20} />
-                <TextInput
-                  accessibilityLabel="Search for fresh produce"
-                  value={search}
-                  onChangeText={setSearch}
-                  placeholder="Search for fresh produce..."
-                  placeholderTextColor={colors.faint}
-                  style={styles.searchInput}
-                />
-                {search ? (
-                  <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search" hitSlop={10}>
-                    <CloseIcon size={18} />
-                  </Pressable>
-                ) : null}
-              </View>
+              <ProduceSearch
+                items={items}
+                value={search}
+                onChange={setSearch}
+                onPick={() => productsHeading.current?.scrollIntoView?.({ block: 'start' })}
+              />
               <View style={styles.trustRow}>
                 {['✓ Farm Fresh', '✓ Locally Grown', '✓ Farmer-Direct Prices', '✓ Doorstep Delivery'].map(label => (
                   <View key={label} style={styles.trustChip}>

@@ -28,6 +28,11 @@ const OWNER_TABS = [
     key: 'orders',
     label: 'Orders',
     icon: 'orders'
+  },
+  {
+    key: 'storefront',
+    label: 'View Store',
+    icon: 'shop'
   }
 ];
 

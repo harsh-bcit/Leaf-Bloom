@@ -382,6 +382,11 @@ export default function OwnerPortal() {
       ownerMode={true}
       screen={activeTab}
       navigate={key => {
+        if (key === 'storefront') {
+          try { sessionStorage.setItem('leaf-bloom-owner-preview', '1'); } catch {}
+          navigate('/');
+          return;
+        }
         const tab = tabs.find(
           t => t.key === key
         );
